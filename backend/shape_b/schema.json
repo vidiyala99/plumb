@@ -1,0 +1,378 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://plumb.example/funnel-debugger/shape-b/v1",
+  "title": "Shape B: one append-only log; event, decision, action, outcome and correction are row kinds",
+  "description": "One store, log.jsonl, never rewritten. A row may only reference rows above it. A wrong event mapping is fixed by appending re-mapped event rows (new ids, since mapping_version is in the id) and correction rows that cancel the old ones; decisions keep pointing at the events they saw. Cross-row rules live in validate.py.",
+  "$defs": {
+    "ts": {"type": "string", "format": "date-time"},
+    "ts_or_null": {"type": ["string", "null"], "format": "date-time"},
+    "hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "event_id": {"type": "string", "pattern": "^ev_[0-9a-f]{20}$"},
+    "decision_id": {"type": "string", "pattern": "^dc_[0-9a-f]{20}$"},
+    "log_id": {"type": "string", "pattern": "^(ev|dc|ac|oc|co)_[0-9a-f]{20}$"},
+    "domain": {"type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"},
+    "email": {"type": "string", "pattern": "^[^@\\s]+@[a-z0-9-]+(\\.[a-z0-9-]+)+$"},
+    "account_ref": {"type": "string", "pattern": "^(ref:.+|[a-z0-9-]+(\\.[a-z0-9-]+)+)$",
+      "description": "Company domain (owner call 1), or ref:<source account id> until the domain is known."},
+    "person_ref": {"type": "string", "pattern": "^(ref:.+|[^@\\s]+@[a-z0-9-]+(\\.[a-z0-9-]+)+)$",
+      "description": "Email (owner call 1), or ref:<source_ref> for a badge row with no email (resolved later)."},
+    "funnels": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+      "description": "An array because one live split can feed two funnels."},
+    "text": {"type": "string", "minLength": 1},
+    "text_or_null": {"type": ["string", "null"]},
+
+    "event_row": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "content_hash", "v", "kind", "mapping_version", "event_name", "account_key", "person_key", "source",
+                   "occurred_at", "occurred_at_precision", "observed_at", "raw", "caveats", "fields"],
+      "properties": {
+        "id": {"$ref": "#/$defs/event_id", "description": "ev_ + sha256(system, source_ref, unit, raw.row_hash, mapping_version)[:20]. A re-import under the same mapping gets the same id; a re-map gets a new one."},
+        "content_hash": {"$ref": "#/$defs/hash"},
+        "v": {"const": "b1"},
+        "kind": {"const": "event"},
+        "mapping_version": {"type": "string", "pattern": "^m\\d+$"},
+        "event_name": {"enum": ["badge_scan", "booth_note", "demo", "email", "page_view", "product", "support_chat", "meeting", "identity", "crm", "call", "llm"]},
+        "account_key": {"anyOf": [{"$ref": "#/$defs/domain"}, {"type": "null"}]},
+        "person_key": {"anyOf": [{"$ref": "#/$defs/email"}, {"type": "null"}]},
+        "source": {
+          "type": "object", "additionalProperties": false,
+          "required": ["system", "source_ref", "account_ref", "origin", "snapshot_as_of"],
+          "properties": {
+            "system": {"$ref": "#/$defs/text"},
+            "source_ref": {"$ref": "#/$defs/text", "description": "The vendor's own row id; never a person key."},
+            "account_ref": {"type": ["string", "null"], "description": "The vendor's account or workspace id, for joining before the domain is known."},
+            "origin": {"enum": ["history", "snapshot"], "description": "snapshot = read off a CSV export of current values; history = a change the source recorded."},
+            "snapshot_as_of": {"$ref": "#/$defs/ts_or_null"}
+          }
+        },
+        "occurred_at": {"$ref": "#/$defs/ts_or_null", "description": "Source time; null when the source has none (never filled with import time)."},
+        "occurred_at_precision": {"enum": ["exact", "approx", "day", "none"]},
+        "observed_at": {"$ref": "#/$defs/ts", "description": "When we read it. Always set."},
+        "raw": {
+          "type": "object", "additionalProperties": false, "required": ["row", "row_hash", "unit"],
+          "properties": {
+            "row": {"type": ["string", "object"]},
+            "row_hash": {"$ref": "#/$defs/hash"},
+            "unit": {"enum": ["scan", "note", "message", "view", "state", "chat", "meeting", "activity", "contact"]}
+          }
+        },
+        "caveats": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+        "fields": {"type": "object"}
+      },
+      "allOf": [
+        {"if": {"properties": {"event_name": {"const": "badge_scan"}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_badge_scan"}}}},
+        {"if": {"properties": {"event_name": {"enum": ["booth_note", "demo", "support_chat"]}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_text"}}}},
+        {"if": {"properties": {"event_name": {"const": "email"}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_email"}}}},
+        {"if": {"properties": {"event_name": {"const": "page_view"}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_page_view"}}}},
+        {"if": {"properties": {"event_name": {"enum": ["product", "meeting"]}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_action"}}}},
+        {"if": {"properties": {"event_name": {"const": "identity"}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_identity"}}}},
+        {"if": {"properties": {"event_name": {"const": "crm"}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_crm"}}}},
+        {"if": {"properties": {"event_name": {"const": "call"}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_call"}}}},
+        {"if": {"properties": {"event_name": {"const": "llm"}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_llm"}}}}
+      ]
+    },
+    "f_badge_scan": {"type": "object", "additionalProperties": false, "required": ["person_name", "title", "company", "employees"],
+      "properties": {"person_name": {"$ref": "#/$defs/text_or_null"}, "title": {"$ref": "#/$defs/text_or_null"},
+                     "company": {"$ref": "#/$defs/text_or_null"}, "employees": {"type": ["integer", "null"], "minimum": 0},
+                     "rating": {"$ref": "#/$defs/text_or_null"}, "campaign": {"$ref": "#/$defs/text_or_null"}}},
+    "f_text": {"type": "object", "additionalProperties": false, "required": ["text"], "properties": {"text": {"$ref": "#/$defs/text"}}},
+    "f_email": {"type": "object", "additionalProperties": false, "required": ["action", "subject", "text"],
+      "properties": {"action": {"enum": ["sent", "opened", "replied", "forwarded", "received"]},
+                     "subject": {"$ref": "#/$defs/text_or_null"}, "text": {"$ref": "#/$defs/text"},
+                     "by": {"$ref": "#/$defs/text_or_null", "description": "Sender, for mail we sent."}}},
+    "f_page_view": {"type": "object", "additionalProperties": false, "required": ["path", "text"],
+      "properties": {"path": {"$ref": "#/$defs/text_or_null"}, "text": {"$ref": "#/$defs/text"}}},
+    "f_action": {"type": "object", "additionalProperties": false, "required": ["action", "text"],
+      "properties": {"action": {"$ref": "#/$defs/text"}, "text": {"$ref": "#/$defs/text"},
+                     "by": {"$ref": "#/$defs/text_or_null"}, "campaign": {"$ref": "#/$defs/text_or_null"}}},
+    "f_crm": {"type": "object", "additionalProperties": false, "required": ["action", "text", "stage", "by", "campaign"],
+      "description": "A CRM record created or a stage property change (HubSpot propertiesWithHistory entry).",
+      "properties": {"action": {"enum": ["contact_created", "deal_created", "stage_changed"]}, "text": {"$ref": "#/$defs/text"},
+                     "stage": {"$ref": "#/$defs/text_or_null"}, "by": {"$ref": "#/$defs/text_or_null"}, "campaign": {"$ref": "#/$defs/text_or_null"}}},
+    "f_call": {"type": "object", "additionalProperties": false, "required": ["text", "duration_s", "by", "excerpts"],
+      "properties": {"text": {"$ref": "#/$defs/text"}, "duration_s": {"type": "integer", "minimum": 0}, "by": {"$ref": "#/$defs/text_or_null"},
+                     "excerpts": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false,
+                       "required": ["at_s", "speaker", "text"], "properties": {"at_s": {"type": "integer", "minimum": 0},
+                       "speaker": {"$ref": "#/$defs/text"}, "text": {"$ref": "#/$defs/text"}}}}}},
+    "f_llm": {"type": "object", "additionalProperties": false,
+      "required": ["agent", "provider", "model", "prompt_id", "prompt_version", "inputs", "output", "tokens_in", "tokens_out",
+                   "cost_usd", "latency_ms", "status", "error", "byok"],
+      "description": "One LLM call. provider/model = what ran; byok = the provider the user chose (never a key).",
+      "properties": {"agent": {"$ref": "#/$defs/text"}, "provider": {"$ref": "#/$defs/text"}, "model": {"$ref": "#/$defs/text"},
+                     "prompt_id": {"$ref": "#/$defs/text"}, "prompt_version": {"$ref": "#/$defs/text"}, "inputs": {"type": "object"},
+                     "output": {"$ref": "#/$defs/text_or_null"}, "tokens_in": {"type": "integer", "minimum": 0},
+                     "tokens_out": {"type": "integer", "minimum": 0}, "cost_usd": {"type": "number", "minimum": 0},
+                     "latency_ms": {"type": "integer", "minimum": 0}, "status": {"enum": ["ok", "error"]}, "error": {"$ref": "#/$defs/text_or_null"},
+                     "byok": {"anyOf": [{"type": "null"}, {"type": "object", "additionalProperties": false, "required": ["provider", "model", "base_url"],
+                       "properties": {"provider": {"enum": ["anthropic", "openai", "openai-compatible"]}, "model": {"$ref": "#/$defs/text"},
+                                      "base_url": {"$ref": "#/$defs/text_or_null"}}}]}}},
+    "f_identity": {"type": "object", "additionalProperties": false, "required": ["source_ref", "person_key", "account_key"],
+      "description": "Late resolution: we learned which person or company a source_ref belongs to.",
+      "properties": {"source_ref": {"$ref": "#/$defs/text"}, "person_key": {"anyOf": [{"$ref": "#/$defs/email"}, {"type": "null"}]},
+                     "account_key": {"anyOf": [{"$ref": "#/$defs/domain"}, {"type": "null"}]}}},
+
+    "evidence": {"type": "array", "description": "Ids of the cited events. Event rows never change, so the id alone pins what the decision saw.",
+      "items": {"$ref": "#/$defs/event_id"}},
+    "decided_by": {"type": "object", "additionalProperties": false, "required": ["kind", "name", "version"],
+      "properties": {"kind": {"enum": ["model", "rule", "person"]}, "name": {"$ref": "#/$defs/text"}, "version": {"$ref": "#/$defs/text"}}},
+    "input_snapshot": {"type": "object", "additionalProperties": false, "required": ["id", "as_of", "event_count"],
+      "properties": {"id": {"type": "string", "pattern": "^snap_[0-9a-f]{16}$"}, "as_of": {"$ref": "#/$defs/ts"}, "event_count": {"type": "integer", "minimum": 0}}},
+    "resolution": {"type": "object", "additionalProperties": false, "required": ["rule_id", "horizon_at", "rule"],
+      "description": "Pre-registered: the rule that will judge this decision, frozen with it. rule_id = rule_ + sha256(rule)[:16].",
+      "properties": {"rule_id": {"type": "string", "pattern": "^rule_[0-9a-f]{16}$"}, "horizon_at": {"$ref": "#/$defs/ts_or_null"},
+                     "rule": {"oneOf": [{"$ref": "#/$defs/rule_event_window"}, {"$ref": "#/$defs/rule_review"},
+                                        {"$ref": "#/$defs/rule_metric_vs_before"}, {"$ref": "#/$defs/rule_split_metric"}]}}},
+    "rule_event_window": {"type": "object", "additionalProperties": false,
+      "required": ["kind", "matches", "within_days", "right_if", "source_of_truth", "set_by"],
+      "properties": {"kind": {"const": "event_window"}, "matches": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}},
+                     "within_days": {"type": "integer", "minimum": 1}, "right_if": {"enum": ["happened", "not_happened"]},
+                     "source_of_truth": {"$ref": "#/$defs/text"}, "set_by": {"$ref": "#/$defs/text"}}},
+    "rule_review": {"type": "object", "additionalProperties": false, "required": ["kind", "text", "set_by"],
+      "properties": {"kind": {"const": "review"}, "text": {"$ref": "#/$defs/text"}, "set_by": {"$ref": "#/$defs/text"}}},
+    "rule_metric_vs_before": {"type": "object", "additionalProperties": false, "required": ["kind", "metric", "direction", "measure_after_days", "set_by"],
+      "properties": {"kind": {"const": "metric_vs_before"}, "metric": {"$ref": "#/$defs/text"}, "direction": {"enum": ["higher", "lower"]},
+                     "measure_after_days": {"type": "integer", "minimum": 1}, "set_by": {"$ref": "#/$defs/text"}}},
+    "rule_split_metric": {"type": "object", "additionalProperties": false, "required": ["kind", "matches", "within_days", "set_by"],
+      "properties": {"kind": {"const": "split_metric"}, "matches": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}},
+                     "within_days": {"type": "integer", "minimum": 1}, "set_by": {"$ref": "#/$defs/text"}}},
+    "subject": {"type": "object", "additionalProperties": false, "required": ["account_ref", "account_name", "people"],
+      "properties": {"account_ref": {"$ref": "#/$defs/account_ref"}, "account_name": {"$ref": "#/$defs/text_or_null"},
+                     "people": {"type": "array", "items": {"$ref": "#/$defs/person_ref"}}}},
+
+    "decision_base_required": {"required": ["id", "content_hash", "v", "kind", "observed_at", "layer", "funnels", "decided_at",
+                                            "decided_by", "evidence", "input_snapshot", "resolution"]},
+    "decision_queue": {
+      "type": "object", "additionalProperties": false,
+      "allOf": [{"$ref": "#/$defs/decision_base_required"}],
+      "required": ["agent", "subject", "verdict", "route", "prediction", "deal_usd", "cooling", "cold_by", "proposed_action", "period"],
+      "properties": {
+        "id": {"$ref": "#/$defs/decision_id"}, "content_hash": {"$ref": "#/$defs/hash"}, "v": {"const": "b1"},
+        "kind": {"const": "decision"}, "observed_at": {"$ref": "#/$defs/ts"}, "layer": {"const": "queue"},
+        "funnels": {"$ref": "#/$defs/funnels"}, "decided_at": {"$ref": "#/$defs/ts"}, "decided_by": {"$ref": "#/$defs/decided_by"},
+        "evidence": {"$ref": "#/$defs/evidence"}, "input_snapshot": {"$ref": "#/$defs/input_snapshot"}, "resolution": {"$ref": "#/$defs/resolution"},
+        "agent": {"anyOf": [{"type": "null"}, {"type": "object", "additionalProperties": false, "required": ["name", "version"],
+                  "properties": {"name": {"$ref": "#/$defs/text"}, "version": {"$ref": "#/$defs/text"}}}]},
+        "subject": {"$ref": "#/$defs/subject"},
+        "verdict": {"enum": ["push", "keep", "drop"]},
+        "route": {"enum": [null, "selfserve"]},
+        "prediction": {"anyOf": [{"type": "null"}, {"type": "object", "additionalProperties": false, "required": ["target", "p_now", "p_if_acted"],
+          "properties": {"target": {"type": "object", "additionalProperties": false, "required": ["matches", "within_days"],
+                                    "properties": {"matches": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}},
+                                                   "within_days": {"type": "integer", "minimum": 1}}},
+                         "p_now": {"type": "number", "minimum": 0, "maximum": 1}, "p_if_acted": {"type": "number", "minimum": 0, "maximum": 1}}}]},
+        "deal_usd": {"type": ["integer", "null"], "minimum": 0},
+        "cooling": {"anyOf": [{"type": "null"}, {"type": "object", "additionalProperties": false, "required": ["signal", "curve_days", "anchor_event"],
+          "properties": {"signal": {"$ref": "#/$defs/text"}, "curve_days": {"type": ["integer", "null"], "minimum": 1},
+                         "anchor_event": {"anyOf": [{"$ref": "#/$defs/event_id"}, {"type": "null"}]}}}]},
+        "cold_by": {"type": ["string", "null"], "format": "date"},
+        "proposed_action": {"anyOf": [{"type": "null"}, {"type": "object", "additionalProperties": false, "required": ["kind", "to", "subject", "body"],
+          "properties": {"kind": {"$ref": "#/$defs/text"}, "to": {"$ref": "#/$defs/text"}, "subject": {"$ref": "#/$defs/text"}, "body": {"$ref": "#/$defs/text"}}}]},
+        "period": {"type": ["string", "null"]}
+      }
+    },
+    "decision_stall": {
+      "type": "object", "additionalProperties": false,
+      "allOf": [{"$ref": "#/$defs/decision_base_required"}],
+      "required": ["subject", "stall_event", "reason"],
+      "properties": {
+        "id": {"$ref": "#/$defs/decision_id"}, "content_hash": {"$ref": "#/$defs/hash"}, "v": {"const": "b1"},
+        "kind": {"const": "decision"}, "observed_at": {"$ref": "#/$defs/ts"}, "layer": {"const": "stall"},
+        "funnels": {"$ref": "#/$defs/funnels"}, "decided_at": {"$ref": "#/$defs/ts"}, "decided_by": {"$ref": "#/$defs/decided_by"},
+        "evidence": {"$ref": "#/$defs/evidence"}, "input_snapshot": {"$ref": "#/$defs/input_snapshot"}, "resolution": {"$ref": "#/$defs/resolution"},
+        "subject": {"$ref": "#/$defs/subject"}, "stall_event": {"$ref": "#/$defs/event_id"}, "reason": {"$ref": "#/$defs/text"}
+      }
+    },
+    "decision_leak": {
+      "type": "object", "additionalProperties": false,
+      "allOf": [{"$ref": "#/$defs/decision_base_required"}],
+      "required": ["name", "cause", "members", "fix"],
+      "properties": {
+        "id": {"$ref": "#/$defs/decision_id"}, "content_hash": {"$ref": "#/$defs/hash"}, "v": {"const": "b1"},
+        "kind": {"const": "decision"}, "observed_at": {"$ref": "#/$defs/ts"}, "layer": {"const": "leak"},
+        "funnels": {"$ref": "#/$defs/funnels"}, "decided_at": {"$ref": "#/$defs/ts"}, "decided_by": {"$ref": "#/$defs/decided_by"},
+        "evidence": {"$ref": "#/$defs/evidence"}, "input_snapshot": {"$ref": "#/$defs/input_snapshot"}, "resolution": {"$ref": "#/$defs/resolution"},
+        "name": {"$ref": "#/$defs/text"}, "cause": {"$ref": "#/$defs/text"},
+        "members": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["account_ref", "cause_event"],
+                    "properties": {"account_ref": {"$ref": "#/$defs/account_ref"}, "cause_event": {"$ref": "#/$defs/event_id"}}}},
+        "fix": {"type": "object", "additionalProperties": false, "required": ["kind", "text"],
+                "properties": {"kind": {"enum": ["none", "test", "replay"]}, "text": {"$ref": "#/$defs/text"}}}
+      }
+    },
+    "decision_experiment": {
+      "type": "object", "additionalProperties": false,
+      "allOf": [{"$ref": "#/$defs/decision_base_required"}],
+      "required": ["name", "method", "metric", "arms", "share", "predicted_effect_pts", "predicted", "flips", "stop_rule"],
+      "properties": {
+        "id": {"$ref": "#/$defs/decision_id"}, "content_hash": {"$ref": "#/$defs/hash"}, "v": {"const": "b1"},
+        "kind": {"const": "decision"}, "observed_at": {"$ref": "#/$defs/ts"}, "layer": {"const": "experiment"},
+        "funnels": {"$ref": "#/$defs/funnels"}, "decided_at": {"$ref": "#/$defs/ts"}, "decided_by": {"$ref": "#/$defs/decided_by"},
+        "evidence": {"$ref": "#/$defs/evidence"}, "input_snapshot": {"$ref": "#/$defs/input_snapshot"}, "resolution": {"$ref": "#/$defs/resolution"},
+        "name": {"$ref": "#/$defs/text"}, "method": {"enum": ["split", "replay"]}, "metric": {"$ref": "#/$defs/text"},
+        "arms": {"type": "array", "items": {"$ref": "#/$defs/text"}}, "share": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "predicted_effect_pts": {"type": ["number", "null"]},
+        "predicted": {"type": "object", "additionalProperties": false,
+                      "properties": {"meetings": {"type": "integer"}, "replies": {"type": "integer"}, "meeting_rate_pct": {"type": "number"}}},
+        "flips": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+                  "required": ["account_name", "period", "direction", "why", "past_decision"],
+                  "properties": {"account_name": {"$ref": "#/$defs/text"}, "period": {"$ref": "#/$defs/text"}, "direction": {"enum": ["win", "loss"]},
+                                 "why": {"$ref": "#/$defs/text"}, "past_decision": {"anyOf": [{"$ref": "#/$defs/decision_id"}, {"type": "null"}]}}}},
+        "stop_rule": {"$ref": "#/$defs/text_or_null"}
+      }
+    },
+    "decision_change": {
+      "type": "object", "additionalProperties": false,
+      "allOf": [{"$ref": "#/$defs/decision_base_required"}],
+      "required": ["name", "leak", "why", "metric", "direction", "before", "predicted_effect_pts", "predicted_text"],
+      "properties": {
+        "id": {"$ref": "#/$defs/decision_id"}, "content_hash": {"$ref": "#/$defs/hash"}, "v": {"const": "b1"},
+        "kind": {"const": "decision"}, "observed_at": {"$ref": "#/$defs/ts"}, "layer": {"const": "change"},
+        "funnels": {"$ref": "#/$defs/funnels"}, "decided_at": {"$ref": "#/$defs/ts"}, "decided_by": {"$ref": "#/$defs/decided_by"},
+        "evidence": {"$ref": "#/$defs/evidence"}, "input_snapshot": {"$ref": "#/$defs/input_snapshot"}, "resolution": {"$ref": "#/$defs/resolution"},
+        "name": {"$ref": "#/$defs/text"}, "leak": {"$ref": "#/$defs/text"}, "why": {"$ref": "#/$defs/text"},
+        "metric": {"$ref": "#/$defs/text"}, "direction": {"enum": ["higher", "lower"]}, "before": {"type": "number"},
+        "predicted_effect_pts": {"type": ["number", "null"]}, "predicted_text": {"$ref": "#/$defs/text"}
+      }
+    },
+    "decision_eval": {
+      "type": "object", "additionalProperties": false,
+      "allOf": [{"$ref": "#/$defs/decision_base_required"}],
+      "required": ["subject", "target_event", "passed", "rationale", "judge"],
+      "description": "One evaluator result on one span (LangSmith feedback). decided_by names the evaluator and its version.",
+      "properties": {
+        "id": {"$ref": "#/$defs/decision_id"}, "content_hash": {"$ref": "#/$defs/hash"}, "v": {"const": "b1"},
+        "kind": {"const": "decision"}, "observed_at": {"$ref": "#/$defs/ts"}, "layer": {"const": "eval"},
+        "funnels": {"$ref": "#/$defs/funnels"}, "decided_at": {"$ref": "#/$defs/ts"}, "decided_by": {"$ref": "#/$defs/decided_by"},
+        "evidence": {"$ref": "#/$defs/evidence"}, "input_snapshot": {"$ref": "#/$defs/input_snapshot"}, "resolution": {"$ref": "#/$defs/resolution"},
+        "subject": {"$ref": "#/$defs/subject"}, "target_event": {"$ref": "#/$defs/event_id"}, "passed": {"type": "boolean"},
+        "rationale": {"$ref": "#/$defs/text"},
+        "judge": {"anyOf": [{"type": "null"}, {"type": "object", "additionalProperties": false, "required": ["provider", "model", "prompt_id", "prompt_version"],
+                  "properties": {"provider": {"$ref": "#/$defs/text"}, "model": {"$ref": "#/$defs/text"},
+                                 "prompt_id": {"$ref": "#/$defs/text"}, "prompt_version": {"$ref": "#/$defs/text"}}}]}
+      }
+    },
+    "eval_cond": {
+      "type": "object", "additionalProperties": false, "required": ["field", "op", "value"],
+      "description": "One test on a span. field is a dotted path into the event row: event_name, source.system or fields.<name>[.<name>...]. value is ignored by exists and missing, and is a list for in.",
+      "properties": {
+        "field": {"type": "string", "pattern": "^(event_name|source\\.system|fields(\\.[a-z_][a-z0-9_]{0,40}){1,4})$"},
+        "op": {"enum": ["eq", "ne", "in", "contains", "not_contains", "gt", "gte", "lt", "lte", "exists", "missing", "len_lte", "len_gte"]},
+        "value": {"description": "The compared value"}
+      }
+    },
+    "eval_applies": {
+      "type": "object", "additionalProperties": false, "required": ["event_name", "where"],
+      "description": "Which spans an evaluator grades: one event type, narrowed by tests that must all hold.",
+      "properties": {
+        "event_name": {"enum": ["badge_scan", "booth_note", "demo", "email", "page_view", "product", "support_chat", "meeting", "identity", "crm", "call", "llm"]},
+        "where": {"type": "array", "items": {"$ref": "#/$defs/eval_cond"}}
+      }
+    },
+    "eval_lead_cond": {
+      "type": "object", "additionalProperties": false, "required": ["field", "op", "value"],
+      "description": "One test on a lead: rating (badge scan), title, company, project (the campaign the lead came from) or stages (the stages reached: entered, email, reply, meeting, deal; test them with contains).",
+      "properties": {
+        "field": {"enum": ["lead.rating", "lead.title", "lead.company", "lead.project", "lead.stages"]},
+        "op": {"enum": ["eq", "ne", "in", "contains", "not_contains", "exists", "missing"]},
+        "value": {"description": "The compared value"}
+      }
+    },
+    "eval_match": {
+      "type": "object", "additionalProperties": false, "required": ["event_name", "where"],
+      "description": "An event on the lead: one event type, narrowed by tests that must all hold.",
+      "properties": {"event_name": {"$ref": "#/$defs/eval_applies/properties/event_name"}, "where": {"type": "array", "items": {"$ref": "#/$defs/eval_cond"}}}
+    },
+    "eval_lead_applies": {
+      "type": "object", "additionalProperties": false, "required": ["lead"],
+      "description": "Which leads a trace-scope evaluator grades: every test must hold on the lead.",
+      "properties": {"lead": {"type": "array", "items": {"$ref": "#/$defs/eval_lead_cond"}}}
+    },
+    "evaluator_spec": {
+      "description": "A bring-your-own evaluator: a declarative rule over span fields (never code), or an LLM-judge prompt and rubric. scope trace grades one lead's events together (one result per lead): the anchor is the lead's first matching event (none = the whole lead), and the target must (expect exists) or must not (not_exists) occur in the window: order after = from the anchor to within_h hours later (null = any time after), before = up to the anchor (within_h hours before, null = any time before). A result is written once the window has closed or a target decides it.",
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["kind", "scope", "applies_to", "anchor", "target", "expect", "order", "within_h"],
+         "properties": {"kind": {"const": "rule"}, "scope": {"const": "trace"}, "applies_to": {"$ref": "#/$defs/eval_lead_applies"},
+                        "anchor": {"anyOf": [{"$ref": "#/$defs/eval_match"}, {"type": "null"}]}, "target": {"$ref": "#/$defs/eval_match"},
+                        "expect": {"enum": ["exists", "not_exists"]}, "order": {"enum": ["after", "before", null]},
+                        "within_h": {"anyOf": [{"type": "number", "minimum": 0.01, "maximum": 8760}, {"type": "null"}]}}},
+        {"type": "object", "additionalProperties": false, "required": ["kind", "scope", "applies_to", "prompt", "rubric"],
+         "properties": {"kind": {"const": "llm_judge"}, "scope": {"const": "trace"}, "applies_to": {"$ref": "#/$defs/eval_lead_applies"},
+                        "prompt": {"$ref": "#/$defs/text"}, "rubric": {"$ref": "#/$defs/text"}}},
+        {"type": "object", "additionalProperties": false, "required": ["kind", "applies_to", "mode", "checks"],
+         "properties": {"kind": {"const": "rule"}, "applies_to": {"$ref": "#/$defs/eval_applies"}, "mode": {"enum": ["all", "any"]},
+                        "checks": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/eval_cond"}}}},
+        {"type": "object", "additionalProperties": false, "required": ["kind", "applies_to", "prompt", "rubric"],
+         "properties": {"kind": {"const": "llm_judge"}, "applies_to": {"$ref": "#/$defs/eval_applies"},
+                        "prompt": {"$ref": "#/$defs/text"}, "rubric": {"$ref": "#/$defs/text"}}}
+      ]
+    },
+    "decision_evaluator": {
+      "type": "object", "additionalProperties": false,
+      "allOf": [{"$ref": "#/$defs/decision_base_required"}],
+      "required": ["name", "version", "spec", "requirement", "description"],
+      "description": "A person approves a bring-your-own evaluator version. Evaluators are log rows: each approval appends the next version; older versions and their results stay. evidence = the dataset spans it was checked on.",
+      "properties": {
+        "id": {"$ref": "#/$defs/decision_id"}, "content_hash": {"$ref": "#/$defs/hash"}, "v": {"const": "b1"},
+        "kind": {"const": "decision"}, "observed_at": {"$ref": "#/$defs/ts"}, "layer": {"const": "evaluator"},
+        "funnels": {"$ref": "#/$defs/funnels"}, "decided_at": {"$ref": "#/$defs/ts"}, "decided_by": {"$ref": "#/$defs/decided_by"},
+        "evidence": {"$ref": "#/$defs/evidence"}, "input_snapshot": {"$ref": "#/$defs/input_snapshot"}, "resolution": {"$ref": "#/$defs/resolution"},
+        "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]{2,40}$"}, "version": {"type": "string", "pattern": "^[1-9][0-9]{0,5}$"},
+        "spec": {"$ref": "#/$defs/evaluator_spec"}, "requirement": {"$ref": "#/$defs/text_or_null"}, "description": {"$ref": "#/$defs/text"}
+      }
+    },
+    "action_row": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "content_hash", "v", "kind", "observed_at", "decision_id", "action", "by", "at", "arm", "subject", "edited_body"],
+      "description": "What a person or rule did with a decision. Never inside the decision.",
+      "properties": {
+        "id": {"type": "string", "pattern": "^ac_[0-9a-f]{20}$"}, "content_hash": {"$ref": "#/$defs/hash"}, "v": {"const": "b1"},
+        "kind": {"const": "action"}, "observed_at": {"$ref": "#/$defs/ts"}, "decision_id": {"$ref": "#/$defs/decision_id"},
+        "action": {"enum": ["approved", "edited", "dropped", "auto_handled", "sent", "shipped", "rolled_back", "assigned"]},
+        "by": {"$ref": "#/$defs/text"}, "at": {"$ref": "#/$defs/ts"},
+        "arm": {"$ref": "#/$defs/text_or_null"}, "subject": {"anyOf": [{"$ref": "#/$defs/account_ref"}, {"type": "null"}]},
+        "edited_body": {"$ref": "#/$defs/text_or_null"}
+      },
+      "allOf": [
+        {"if": {"properties": {"action": {"const": "assigned"}}}, "then": {"properties": {"arm": {"$ref": "#/$defs/text"}, "subject": {"$ref": "#/$defs/account_ref"}}}},
+        {"if": {"properties": {"action": {"const": "edited"}}}, "then": {"properties": {"edited_body": {"$ref": "#/$defs/text"}}}}
+      ]
+    },
+    "outcome_row": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "content_hash", "v", "kind", "observed_at", "decision_id", "rule_id", "resolved_at", "result"],
+      "description": "What happened, judged under the rule the decision pre-registered. Many may exist per decision; late data is a new row.",
+      "properties": {
+        "id": {"type": "string", "pattern": "^oc_[0-9a-f]{20}$"}, "content_hash": {"$ref": "#/$defs/hash"}, "v": {"const": "b1"},
+        "kind": {"const": "outcome"}, "observed_at": {"$ref": "#/$defs/ts"}, "decision_id": {"$ref": "#/$defs/decision_id"},
+        "rule_id": {"type": "string", "pattern": "^rule_[0-9a-f]{16}$"}, "resolved_at": {"$ref": "#/$defs/ts"},
+        "result": {"oneOf": [
+          {"type": "object", "additionalProperties": false, "required": ["kind", "happened", "right", "evidence"],
+           "properties": {"kind": {"const": "event_window"}, "happened": {"type": "boolean"}, "right": {"type": "boolean"},
+                          "evidence": {"type": "array", "items": {"$ref": "#/$defs/event_id"}}}},
+          {"type": "object", "additionalProperties": false, "required": ["kind", "before", "after", "kept"],
+           "properties": {"kind": {"const": "metric_vs_before"}, "before": {"type": "number"}, "after": {"type": "number"}, "kept": {"type": "boolean"}}},
+          {"type": "object", "additionalProperties": false, "required": ["kind", "right", "by", "note"],
+           "description": "A person's right/wrong click on a decision that pre-registered a review rule (annotation).",
+           "properties": {"kind": {"const": "review"}, "right": {"type": "boolean"}, "by": {"$ref": "#/$defs/text"}, "note": {"$ref": "#/$defs/text_or_null"}}}
+        ]}
+      }
+    },
+    "correction_row": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "content_hash", "v", "kind", "observed_at", "target_id", "cancels", "reason", "replacement_id", "at"],
+      "description": "The only way to fix any row, events included: cancel it by id (accounting reversal), optionally naming the row that replaces it.",
+      "properties": {
+        "id": {"type": "string", "pattern": "^co_[0-9a-f]{20}$"}, "content_hash": {"$ref": "#/$defs/hash"}, "v": {"const": "b1"},
+        "kind": {"const": "correction"}, "observed_at": {"$ref": "#/$defs/ts"}, "target_id": {"$ref": "#/$defs/log_id"},
+        "cancels": {"const": true}, "reason": {"$ref": "#/$defs/text"},
+        "replacement_id": {"anyOf": [{"$ref": "#/$defs/log_id"}, {"type": "null"}]}, "at": {"$ref": "#/$defs/ts"}
+      }
+    },
+    "row": {"oneOf": [
+      {"$ref": "#/$defs/event_row"}, {"$ref": "#/$defs/decision_queue"}, {"$ref": "#/$defs/decision_stall"}, {"$ref": "#/$defs/decision_leak"},
+      {"$ref": "#/$defs/decision_experiment"}, {"$ref": "#/$defs/decision_change"}, {"$ref": "#/$defs/decision_eval"},
+      {"$ref": "#/$defs/decision_evaluator"},
+      {"$ref": "#/$defs/action_row"}, {"$ref": "#/$defs/outcome_row"}, {"$ref": "#/$defs/correction_row"}
+    ]}
+  },
+  "$ref": "#/$defs/row"
+}

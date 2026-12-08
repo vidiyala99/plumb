@@ -1,0 +1,42 @@
+// Plumb, production: one Worker serves the API (api/worker) and the portal (portal/app) on one origin.
+// Local dev and the contract tests keep using api/worker/wrangler.toml; this file is for `wrangler deploy` and the
+// Deploy to Cloudflare button (SELFHOST.md). It must never carry a test setting: CLOCK, DEV_INSECURE_HOSTS,
+// HUBSPOT_API_BASE, EVALUATOR_VERSIONS.
+//
+// Secrets (never in this file; `wrangler secret put NAME`, or the button's form from .dev.vars.example):
+//   per workspace <WS> in WORKSPACES, upper-cased with - as _:
+//     TOKEN_<WS>        bearer token for the API and the portal sign-in link        (required)
+//     TRACE_KEY_<WS>    HMAC key for trace ids; also seals a HubSpot token           (required)
+//     JUDGE_KEY_<WS>    background LLM-judge provider key                            (optional; stand-in judge without it)
+//   HubSpot OAuth app (optional; the token connect mode in api/HUBSPOT.md 2b needs none of these):
+//     HUBSPOT_CLIENT_ID, HUBSPOT_CLIENT_SECRET, HUBSPOT_REDIRECT_URI (https://<host>/oauth/hubspot/callback),
+//     HUBSPOT_WEBHOOK_URL (optional, https://<host>/webhooks/hubspot when the public URL differs from the request URL)
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "plumb",
+  "main": "api/worker/src/index.ts",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,
+
+  "vars": {
+    "WORKSPACES": "main",   // comma-separated workspace slugs this deployment serves
+    "ALLOWED_ORIGINS": ""   // only for a portal on another origin; the portal served below is same-origin
+  },
+
+  // The portal. Paths that match a file are served without running the Worker; /v1/*, /oauth/* and /webhooks/*
+  // match no file and reach the Worker. portal/app/.assetsignore keeps screenshots out of the upload.
+  "assets": { "directory": "portal/app" },
+
+  // No database_id: `wrangler d1 migrations apply DB --remote` and `wrangler deploy` find the database by name, and
+  // the Deploy to Cloudflare button provisions it and writes the id into the founder's copy.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "gtm-log", "migrations_dir": "api/worker/migrations" }
+  ],
+
+  "queues": {
+    "producers": [{ "binding": "GRADE_QUEUE", "queue": "gtm-grade" }],
+    "consumers": [{ "queue": "gtm-grade", "max_batch_size": 10, "max_batch_timeout": 1, "max_retries": 5 }]
+  },
+
+  "triggers": { "crons": ["*/15 * * * *"] }
+}

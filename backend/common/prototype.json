@@ -1,0 +1,4988 @@
+{
+ "VIEWS": [
+  {
+   "id": "queue",
+   "name": "Queue",
+   "held": "right 87% of the time",
+   "blurb": "decides Push, Keep warm or Drop per account, shows the evidence, and scores each verdict against what happened"
+  },
+  {
+   "id": "traces",
+   "name": "Traces",
+   "held": "stall named right 79%",
+   "blurb": "shows each lead step by step with the raw scan, note, email and page view, names the step where it stalled, and checks whether fixing that step moved leads"
+  },
+  {
+   "id": "leaks",
+   "name": "Leaks",
+   "held": "groups held 91%",
+   "blurb": "groups leads that went quiet for the same reason, ranked by money at stake, and tracks whether each leak shrinks after a change"
+  },
+  {
+   "id": "experiments",
+   "name": "Experiments",
+   "held": "predictions off by 2 pts",
+   "blurb": "replays a fix on past leads before it ships, then compares the prediction with what actually happened"
+  },
+  {
+   "id": "changes",
+   "name": "Changes",
+   "held": "4 of 5 kept their gain",
+   "blurb": "lists what shipped with before and after, and proposes a roll back when a change stops working"
+  },
+  {
+   "id": "record",
+   "name": "Track record",
+   "held": "every verdict, scored",
+   "blurb": "shows how often each view was right, per funnel, so you know how far to trust it"
+  }
+ ],
+ "FUNNELS": [
+  {
+   "id": "reinvent",
+   "name": "re:Invent 2026 booth leads",
+   "note": "29 accounts to act on, cooling",
+   "hot": true,
+   "counts": {
+    "queue": 29,
+    "traces": 142,
+    "leaks": 3,
+    "experiments": 2,
+    "changes": 5,
+    "record": ""
+   }
+  },
+  {
+   "id": "selfserve",
+   "name": "Self-serve trials",
+   "note": "2 leaks open",
+   "counts": {
+    "queue": 3,
+    "traces": 311,
+    "leaks": 2,
+    "experiments": 1,
+    "changes": 4,
+    "record": ""
+   }
+  },
+  {
+   "id": "outbound",
+   "name": "Outbound Q1",
+   "note": "1 test running",
+   "counts": {
+    "queue": 2,
+    "traces": 96,
+    "leaks": 1,
+    "experiments": 1,
+    "changes": 2,
+    "record": ""
+   }
+  }
+ ],
+ "ACCOUNTS": [
+  {
+   "id": "tidewater",
+   "company": "Tidewater Logistics",
+   "size": "900 people",
+   "verdict": "push",
+   "deal": 90,
+   "now": 15,
+   "act": 34,
+   "days": 2,
+   "coldBy": "Wed",
+   "signal": "idle trial",
+   "curve": "idle trials cool in about 5 days",
+   "moved": null,
+   "status": "stalled",
+   "stallWhy": "The trial is open but no repo is connected, so no review has run. Trials that stall here cool in about 5 days.",
+   "check": "Named at Platform Summit for 11 trials. A setup call moved 6 of 11 to their first review.",
+   "people": [
+    "Marcus Oyelaran, Engineering Manager",
+    "Jun Park, Staff Engineer"
+   ],
+   "why": "Two people from one team scanned, then started a trial Friday. No repo connected, so the trial stalls before they see a review.",
+   "cites": [
+    "teammate also scanned",
+    "signed up for trial",
+    "no repo connected"
+   ],
+   "draft": {
+    "kind": "Follow-up email",
+    "to": "marcus.o@tidewater.example",
+    "subject": "Getting your first repo into the trial",
+    "body": "Hi Marcus,\n\nYou and Jun started a trial on Friday. The first review shows up once a repo is connected, which takes about two minutes.\n\nWant me to do it with you on a 15 minute call tomorrow? [meeting link]\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Marcus",
+     "title": "Scanned at the booth",
+     "when": "Wed 14:05",
+     "at": 38.083333333333336,
+     "raw": "Marcus Oyelaran, Engineering Manager, Tidewater Logistics, 900 employees"
+    },
+    {
+     "src": "Badge scan",
+     "who": "Jun",
+     "title": "Teammate also scanned",
+     "when": "Wed 14:07",
+     "at": 38.11666666666667,
+     "raw": "Jun Park, Staff Engineer, Tidewater Logistics",
+     "cited": true
+    },
+    {
+     "src": "Gmail",
+     "who": "Marcus",
+     "title": "Follow-up sent and opened",
+     "when": "Thu 09:30",
+     "at": 57.5,
+     "raw": "Subject: Good to meet you at re:Invent. Sent Thu 09:30, opened Thu 11:02. Trial link clicked."
+    },
+    {
+     "src": "Product",
+     "who": "Marcus",
+     "title": "Signed up for a trial",
+     "when": "Fri 09:20",
+     "at": 81.33333333333333,
+     "raw": "Workspace \"tidewater-eng\" created, 2 seats",
+     "cited": true
+    },
+    {
+     "src": "Product",
+     "who": "Marcus",
+     "title": "No repo connected after 3 days",
+     "when": "Today",
+     "at": 153,
+     "raw": "Repos connected: 0. Reviews run: 0. Last login Fri 09:41",
+     "cited": true,
+     "stall": true
+    }
+   ],
+   "worth": 17.1
+  },
+  {
+   "id": "corvid",
+   "company": "Corvid Health",
+   "size": "420 people",
+   "verdict": "push",
+   "deal": 62,
+   "now": 22,
+   "act": 48,
+   "days": 0,
+   "coldBy": "today",
+   "signal": "booth demo",
+   "curve": "demo leads cool in about 6 days",
+   "moved": null,
+   "status": "stalled",
+   "stallWhy": "She opened the follow-up twice, but it had no meeting link, so there was nothing to click. Demo leads stall here more than anywhere else.",
+   "check": "Named 9 times at past events. Adding the meeting link moved 5 of 9 to a booked call.",
+   "people": [
+    "Priya Raman, VP Engineering",
+    "Ben Achebe, Staff Engineer"
+   ],
+   "why": "The VP watched the demo and asked to see it on their own PRs. She opened your follow-up twice, then went quiet. Today is the last warm day.",
+   "cites": [
+    "demo at booth",
+    "booth note: own PRs",
+    "email opened 2x"
+   ],
+   "draft": {
+    "kind": "Follow-up email with meeting link",
+    "to": "priya.raman@corvidhealth.example",
+    "subject": "Your PRs, reviewed this week",
+    "body": "Hi Priya,\n\nAt the booth you said reviews on your monorepo take two days. I can run Lintwise on three of your open PRs this week and walk you and Ben through what it caught in 20 minutes.\n\nPick a time that suits you: [meeting link]\n\nThe SOC 2 report you asked about is attached.\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Priya",
+     "title": "Scanned at the booth",
+     "when": "Tue 10:42",
+     "at": 10.7,
+     "raw": "Priya Raman, VP Engineering, Corvid Health, 420 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Priya",
+     "title": "Talked with Talia",
+     "when": "Tue 10:50",
+     "at": 10.833333333333334,
+     "raw": "\"Reviews take 2 days on the monorepo. Wants to see it on our own PRs. Asked about SOC 2.\"",
+     "cited": true
+    },
+    {
+     "src": "Demo",
+     "who": "Priya",
+     "title": "Watched the live review demo",
+     "when": "Tue 10:55",
+     "at": 10.916666666666666,
+     "raw": "Demo, 6 min. Asked for the security report.",
+     "cited": true
+    },
+    {
+     "src": "Badge scan",
+     "who": "Ben",
+     "title": "Teammate scanned later",
+     "when": "Tue 15:20",
+     "at": 15.333333333333334,
+     "raw": "Ben Achebe, Staff Engineer, Corvid Health"
+    },
+    {
+     "src": "Gmail",
+     "who": "Priya",
+     "title": "Follow-up sent with no meeting link",
+     "when": "Tue 17:30",
+     "at": 17.5,
+     "raw": "Subject: The PR review demo from the booth. \"Great to meet you today. Happy to show more any time.\" No meeting link, no security report."
+    },
+    {
+     "src": "Gmail",
+     "who": "Priya",
+     "title": "Opened your follow-up twice",
+     "when": "Wed and Thu",
+     "at": 32.2,
+     "raw": "Opened Wed 08:12 and Thu 16:30. No reply. Nothing in the email to click.",
+     "cited": true,
+     "stall": true
+    }
+   ],
+   "worth": 16.1
+  },
+  {
+   "id": "lanternfish",
+   "company": "Lanternfish Payments",
+   "size": "650 people",
+   "verdict": "push",
+   "deal": 54,
+   "now": 25,
+   "act": 41,
+   "days": 10,
+   "coldBy": "in 10 days",
+   "signal": "pricing visit",
+   "curve": "pricing visitors cool in about 10 days",
+   "moved": "Moved up: Dmitri opened pricing 20 min ago",
+   "status": "moving",
+   "check": "Moving again after a late follow-up. He read pricing 20 min ago, so no stall is named.",
+   "people": [
+    "Dmitri Kovac, Head of Engineering"
+   ],
+   "why": "Asked for a call at the booth, never booked it, and just read pricing. Intent is fresh right now.",
+   "cites": [
+    "booth note: wants a call",
+    "visited pricing 20 min ago"
+   ],
+   "draft": {
+    "kind": "Meeting link",
+    "to": "dkovac@lanternfish.example",
+    "subject": "The call you asked for at re:Invent",
+    "body": "Hi Dmitri,\n\nYou asked for a call to go through how reviews handle your payments code. Here are three times this week: [meeting link]\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Dmitri",
+     "title": "Scanned at the booth",
+     "when": "Wed 11:30",
+     "at": 35.5,
+     "raw": "Dmitri Kovac, Head of Engineering, Lanternfish Payments, 650 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Dmitri",
+     "title": "Asked for a call",
+     "when": "Wed 11:36",
+     "at": 35.6,
+     "raw": "\"Wants a call next week. Cares about PCI scope in reviews.\"",
+     "cited": true
+    },
+    {
+     "src": "Gmail",
+     "who": "Dmitri",
+     "title": "Follow-up sent 2 days after the scan",
+     "when": "Fri 14:00",
+     "at": 86,
+     "raw": "Subject: Following up from re:Invent. Sent Fri 14:00, 50 hours after the scan."
+    },
+    {
+     "src": "Gmail",
+     "who": "Dmitri",
+     "title": "Opened the follow-up, did not book",
+     "when": "Sat 08:10",
+     "at": 104.16666666666667,
+     "raw": "Opened Sat 08:10. Meeting link not clicked."
+    },
+    {
+     "src": "Website",
+     "who": "Dmitri",
+     "title": "Read the pricing page",
+     "when": "20 min ago",
+     "at": 153.16666666666666,
+     "raw": "lintwise-ai.example/pricing for 2 min 40 s, then /security",
+     "cited": true
+    }
+   ],
+   "worth": 8.6
+  },
+  {
+   "id": "bramblecode",
+   "company": "Bramblecode",
+   "size": "180 people",
+   "verdict": "push",
+   "deal": 28,
+   "now": 30,
+   "act": 52,
+   "days": 6,
+   "coldBy": "Sun",
+   "signal": "pricing visit",
+   "curve": "pricing visitors cool in about 10 days",
+   "moved": null,
+   "status": "moving",
+   "check": "Moving: three pricing visits since the follow-up. No stall named.",
+   "people": [
+    "Lena Hartmann, Platform Lead"
+   ],
+   "why": "Budget is approved for Q1 and she read the team plan three times. A quote now beats the other tool she is comparing.",
+   "cites": [
+    "booth note: budget approved",
+    "visited pricing 3x"
+   ],
+   "draft": {
+    "kind": "Follow-up email with quote",
+    "to": "lena@bramblecode.example",
+    "subject": "Team plan for 40 engineers",
+    "body": "Hi Lena,\n\nYou mentioned Q1 budget is approved. Here is the team plan priced for 40 engineers, with the annual discount.\n\nIf it helps, I can send a one page summary for your finance team. Should I?\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Lena",
+     "title": "Scanned at the booth",
+     "when": "Tue 13:12",
+     "at": 13.2,
+     "raw": "Lena Hartmann, Platform Lead, Bramblecode, 180 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Lena",
+     "title": "Talked with Sean",
+     "when": "Tue 13:20",
+     "at": 13.333333333333334,
+     "raw": "\"Budget approved for Q1. 40 engineers. Comparing two tools.\"",
+     "cited": true
+    },
+    {
+     "src": "Gmail",
+     "who": "Lena",
+     "title": "Follow-up sent and opened",
+     "when": "Wed 09:00",
+     "at": 33,
+     "raw": "Subject: Good to meet you at re:Invent. Sent Wed 09:00, opened Wed 09:40."
+    },
+    {
+     "src": "Website",
+     "who": "Lena",
+     "title": "Read pricing three times",
+     "when": "Wed to Thu",
+     "at": 66.03333333333333,
+     "raw": "/pricing x3, /pricing/team x2, last visit Thu 18:02",
+     "cited": true
+    }
+   ],
+   "worth": 6.2
+  },
+  {
+   "id": "northgate",
+   "company": "Northgate Analytics",
+   "size": "1,400 people",
+   "verdict": "keep",
+   "deal": 110,
+   "now": 4,
+   "act": 6,
+   "days": 2,
+   "coldBy": "Wed",
+   "signal": "booth demo",
+   "curve": "demo leads cool in about 6 days",
+   "moved": null,
+   "status": "waiting",
+   "check": "Waiting on Q2 budget, not stalled. The nurture touch is drafted for 2 weeks out.",
+   "people": [
+    "Aisha Bello, Staff Engineer"
+   ],
+   "why": "Liked the demo but budget opens in Q2. A call now changes little; a light touch keeps her warm until planning.",
+   "cites": [
+    "demo at booth",
+    "booth note: Q2 budget"
+   ],
+   "draft": {
+    "kind": "Nurture touch, sends in 2 weeks",
+    "to": "aisha.bello@northgate.example",
+    "subject": "How a team your size cut review time",
+    "body": "Hi Aisha,\n\nSince Q2 is when budget opens, here is a short write-up from a team your size. No reply needed. I will check in when your planning starts.\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Aisha",
+     "title": "Scanned at the booth",
+     "when": "Thu 15:10",
+     "at": 63.166666666666664,
+     "raw": "Aisha Bello, Staff Engineer, Northgate Analytics, 1,400 employees"
+    },
+    {
+     "src": "Demo",
+     "who": "Aisha",
+     "title": "Watched the live review demo",
+     "when": "Thu 15:14",
+     "at": 63.233333333333334,
+     "raw": "Demo, 8 min",
+     "cited": true
+    },
+    {
+     "src": "Booth note",
+     "who": "Aisha",
+     "title": "Budget opens in Q2",
+     "when": "Thu 15:25",
+     "at": 63.416666666666664,
+     "raw": "\"Loved it. No budget until Q2 planning.\"",
+     "cited": true
+    },
+    {
+     "src": "Gmail",
+     "who": "Aisha",
+     "title": "Follow-up sent with no meeting link",
+     "when": "Fri 09:00",
+     "at": 81,
+     "raw": "Subject: Thanks for stopping by. No meeting link. Opened once, Fri 12:40."
+    }
+   ],
+   "worth": 2.2
+  },
+  {
+   "id": "fernway",
+   "company": "Fernway",
+   "size": "300 people",
+   "verdict": "keep",
+   "deal": 40,
+   "now": 9,
+   "act": 12,
+   "days": 8,
+   "coldBy": "next Tue",
+   "signal": "comparison page",
+   "curve": "pricing visitors cool in about 10 days",
+   "moved": null,
+   "status": "waiting",
+   "check": "Waiting on her March renewal, not stalled.",
+   "people": [
+    "Hannah Lindqvist, VP Engineering"
+   ],
+   "why": "Her current tool contract ends in March and she read the comparison page. Reach her before the renewal, not now.",
+   "cites": [
+    "booth note: contract ends March",
+    "visited comparison"
+   ],
+   "draft": {
+    "kind": "Nurture touch, sends early February",
+    "to": "hannah@fernway.example",
+    "subject": "Before your March renewal",
+    "body": "Hi Hannah,\n\nYou mentioned your current contract ends in March. I will send a side by side on your own PRs in early February so you have it before the renewal call.\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Hannah",
+     "title": "Scanned at the booth",
+     "when": "Wed 16:40",
+     "at": 40.666666666666664,
+     "raw": "Hannah Lindqvist, VP Engineering, Fernway, 300 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Hannah",
+     "title": "Contract ends in March",
+     "when": "Wed 16:45",
+     "at": 40.75,
+     "raw": "\"Locked in until March. Open to switching.\"",
+     "cited": true
+    },
+    {
+     "src": "Website",
+     "who": "Hannah",
+     "title": "Read the comparison page",
+     "when": "Sat 20:11",
+     "at": 116.18333333333334,
+     "raw": "/compare for 4 min",
+     "cited": true
+    }
+   ],
+   "worth": 1.2
+  },
+  {
+   "id": "quarry",
+   "company": "Quarry Labs",
+   "size": "60 people",
+   "verdict": "keep",
+   "deal": 12,
+   "now": 8,
+   "act": 14,
+   "days": 2,
+   "coldBy": "Wed",
+   "signal": "booth chat",
+   "curve": "booth chats cool in about 6 days",
+   "moved": null,
+   "status": "stalled",
+   "stallWhy": "The first email went out 48 hours after the scan and was never opened. By then the booth chat was cold.",
+   "check": "Named 14 times at past events. A same-day follow-up moved 4 of 14 to a reply.",
+   "people": [
+    "Tomás Reyes, Engineering Manager"
+   ],
+   "why": "Short booth chat about GitLab support and no email opens. Answer his one question and see if he bites.",
+   "cites": [
+    "booth note: GitLab",
+    "email not opened"
+   ],
+   "draft": {
+    "kind": "Nurture touch",
+    "to": "tomas@quarrylabs.example",
+    "subject": "Yes, it works on GitLab",
+    "body": "Hi Tomás,\n\nQuick answer to your booth question: Lintwise reviews GitLab merge requests the same way it does GitHub PRs. Setup notes are here: [link]\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Tomás",
+     "title": "Scanned at the booth",
+     "when": "Thu 10:02",
+     "at": 58.03333333333333,
+     "raw": "Tomás Reyes, Engineering Manager, Quarry Labs, 60 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Tomás",
+     "title": "Asked about GitLab",
+     "when": "Thu 10:04",
+     "at": 58.06666666666667,
+     "raw": "\"On GitLab. Asked if it works there.\"",
+     "cited": true
+    },
+    {
+     "src": "Gmail",
+     "who": "Tomás",
+     "title": "Follow-up sent 2 days later, not opened",
+     "when": "Sat 10:15",
+     "at": 106.25,
+     "raw": "Subject: Following up from re:Invent. Sent Sat 10:15, 48 hours after the scan. Not opened.",
+     "cited": true,
+     "stall": true
+    }
+   ],
+   "worth": 0.7
+  },
+  {
+   "id": "saffron",
+   "company": "Saffron Ledger",
+   "size": "140 people",
+   "verdict": "push",
+   "deal": 14,
+   "now": 40,
+   "act": 44,
+   "days": 2,
+   "coldBy": "Wed",
+   "signal": "booth chat",
+   "curve": "booth chats cool in about 6 days",
+   "moved": null,
+   "status": "moving",
+   "check": "Moving, no stall named.",
+   "people": [
+    "Nia Adeyemi, Engineering Manager"
+   ],
+   "more": 2,
+   "why": "Already replied to the thank-you email. A meeting link adds a little on a small deal.",
+   "cites": [
+    "replied to thank-you"
+   ],
+   "draft": {
+    "kind": "Follow-up email with meeting link",
+    "to": "nia@saffron.example",
+    "subject": "Nia, review time on her team",
+    "body": "Hi Nia,\n\nFollowing up on our chat at the booth about review time on her team. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Nia",
+     "title": "Scanned at the booth",
+     "when": "Thu 11:05",
+     "at": 59.083333333333336,
+     "raw": "Nia Adeyemi, Engineering Manager, Saffron Ledger, 140 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Nia",
+     "title": "replied to thank-you",
+     "when": "since the booth",
+     "at": 60.083333333333336,
+     "raw": "replied to thank-you",
+     "cited": true
+    }
+   ],
+   "worth": 0.6
+  },
+  {
+   "id": "pebblebrook",
+   "company": "Pebblebrook",
+   "size": "90 people",
+   "verdict": "push",
+   "deal": 12,
+   "now": 45,
+   "act": 50,
+   "days": 2,
+   "coldBy": "Wed",
+   "signal": "booth demo",
+   "curve": "demo leads cool in about 6 days",
+   "moved": null,
+   "status": "moving",
+   "check": "Moving, no stall named.",
+   "people": [
+    "Owen Clarke, Staff Engineer"
+   ],
+   "more": 2,
+   "why": "Watched the demo with two teammates and asked for a trial link.",
+   "cites": [
+    "demo at booth"
+   ],
+   "draft": {
+    "kind": "Follow-up email with meeting link",
+    "to": "owen@pebblebrook.example",
+    "subject": "Owen, the trial link he asked for",
+    "body": "Hi Owen,\n\nFollowing up on our chat at the booth about the trial link he asked for. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Owen",
+     "title": "Scanned at the booth",
+     "when": "Thu 13:40",
+     "at": 61.666666666666664,
+     "raw": "Owen Clarke, Staff Engineer, Pebblebrook, 90 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Owen",
+     "title": "demo at booth",
+     "when": "since the booth",
+     "at": 62.666666666666664,
+     "raw": "demo at booth",
+     "cited": true
+    }
+   ],
+   "worth": 0.6
+  },
+  {
+   "id": "kiln",
+   "company": "Kiln & Co",
+   "size": "110 people",
+   "verdict": "push",
+   "deal": 10,
+   "now": 38,
+   "act": 43,
+   "days": 1,
+   "coldBy": "tomorrow",
+   "signal": "booth chat",
+   "curve": "booth chats cool in about 6 days",
+   "moved": null,
+   "status": "moving",
+   "check": "Moving, no stall named.",
+   "people": [
+    "Ravi Shah, Platform Lead"
+   ],
+   "more": 2,
+   "why": "Asked how reviews handle Terraform. Three of his team scanned.",
+   "cites": [
+    "booth note: Terraform"
+   ],
+   "draft": {
+    "kind": "Follow-up email with meeting link",
+    "to": "ravi@kiln.example",
+    "subject": "Ravi, reviews on Terraform changes",
+    "body": "Hi Ravi,\n\nFollowing up on our chat at the booth about reviews on Terraform changes. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Ravi",
+     "title": "Scanned at the booth",
+     "when": "Wed 15:20",
+     "at": 39.333333333333336,
+     "raw": "Ravi Shah, Platform Lead, Kiln & Co, 110 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Ravi",
+     "title": "Said: Terraform",
+     "when": "since the booth",
+     "at": 40.333333333333336,
+     "raw": "booth note: Terraform",
+     "cited": true
+    }
+   ],
+   "worth": 0.5
+  },
+  {
+   "id": "mistral",
+   "company": "Mistral Row",
+   "size": "75 people",
+   "verdict": "push",
+   "deal": 9,
+   "now": 42,
+   "act": 47,
+   "days": 2,
+   "coldBy": "Wed",
+   "signal": "booth demo",
+   "curve": "demo leads cool in about 6 days",
+   "moved": null,
+   "status": "moving",
+   "check": "Moving, no stall named.",
+   "people": [
+    "Elena Varga, Engineering Manager"
+   ],
+   "more": 2,
+   "why": "Demo plus a pricing question at the booth. Small team, quick yes or no.",
+   "cites": [
+    "booth note: pricing"
+   ],
+   "draft": {
+    "kind": "Follow-up email with meeting link",
+    "to": "elena@mistral.example",
+    "subject": "Elena, pricing for 20 engineers",
+    "body": "Hi Elena,\n\nFollowing up on our chat at the booth about pricing for 20 engineers. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Elena",
+     "title": "Scanned at the booth",
+     "when": "Thu 10:30",
+     "at": 58.5,
+     "raw": "Elena Varga, Engineering Manager, Mistral Row, 75 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Elena",
+     "title": "Said: pricing",
+     "when": "since the booth",
+     "at": 59.5,
+     "raw": "booth note: pricing",
+     "cited": true
+    }
+   ],
+   "worth": 0.5
+  },
+  {
+   "id": "hollis",
+   "company": "Hollis Freight",
+   "size": "200 people",
+   "verdict": "push",
+   "deal": 16,
+   "now": 52,
+   "act": 55,
+   "days": 6,
+   "coldBy": "Sun",
+   "signal": "pricing visit",
+   "curve": "pricing visitors cool in about 10 days",
+   "moved": null,
+   "status": "moving",
+   "check": "Moving, no stall named.",
+   "people": [
+    "Gareth Bloom, Director of Engineering"
+   ],
+   "more": 2,
+   "why": "Read pricing twice since the booth. Likely to book on his own; a link makes it easy.",
+   "cites": [
+    "visited pricing 2x"
+   ],
+   "draft": {
+    "kind": "Follow-up email with meeting link",
+    "to": "gareth@hollis.example",
+    "subject": "Gareth, the team plan",
+    "body": "Hi Gareth,\n\nFollowing up on our chat at the booth about the team plan. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Gareth",
+     "title": "Scanned at the booth",
+     "when": "Wed 09:50",
+     "at": 33.833333333333336,
+     "raw": "Gareth Bloom, Director of Engineering, Hollis Freight, 200 employees"
+    },
+    {
+     "src": "Website",
+     "who": "Gareth",
+     "title": "visited pricing 2x",
+     "when": "since the booth",
+     "at": 34.833333333333336,
+     "raw": "visited pricing 2x",
+     "cited": true
+    }
+   ],
+   "worth": 0.5
+  },
+  {
+   "id": "brightwater",
+   "company": "Brightwater IO",
+   "size": "60 people",
+   "verdict": "push",
+   "deal": 8,
+   "now": 35,
+   "act": 40,
+   "days": 2,
+   "coldBy": "Wed",
+   "signal": "booth chat",
+   "curve": "booth chats cool in about 6 days",
+   "moved": null,
+   "status": "moving",
+   "check": "Moving, no stall named.",
+   "people": [
+    "Chloe Martin, CTO"
+   ],
+   "more": 2,
+   "why": "The CTO asked for a call next week. Small deal, but she decides alone.",
+   "cites": [
+    "booth note: wants a call"
+   ],
+   "draft": {
+    "kind": "Follow-up email with meeting link",
+    "to": "chloe@brightwater.example",
+    "subject": "Chloe, the call she asked for",
+    "body": "Hi Chloe,\n\nFollowing up on our chat at the booth about the call she asked for. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Chloe",
+     "title": "Scanned at the booth",
+     "when": "Thu 16:10",
+     "at": 64.16666666666667,
+     "raw": "Chloe Martin, CTO, Brightwater IO, 60 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Chloe",
+     "title": "Said: wants a call",
+     "when": "since the booth",
+     "at": 65.16666666666667,
+     "raw": "booth note: wants a call",
+     "cited": true
+    }
+   ],
+   "worth": 0.4
+  },
+  {
+   "id": "cobblestone",
+   "company": "Cobblestone AI",
+   "size": "45 people",
+   "verdict": "push",
+   "deal": 7,
+   "now": 30,
+   "act": 36,
+   "days": 2,
+   "coldBy": "Wed",
+   "signal": "booth demo",
+   "curve": "demo leads cool in about 6 days",
+   "moved": null,
+   "status": "moving",
+   "check": "Moving, no stall named.",
+   "people": [
+    "Malik Johnson, Engineering Lead"
+   ],
+   "more": 2,
+   "why": "Liked the demo and opened the follow-up the same hour.",
+   "cites": [
+    "email opened"
+   ],
+   "draft": {
+    "kind": "Follow-up email with meeting link",
+    "to": "malik@cobblestone.example",
+    "subject": "Malik, reviews on model code",
+    "body": "Hi Malik,\n\nFollowing up on our chat at the booth about reviews on model code. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Malik",
+     "title": "Scanned at the booth",
+     "when": "Thu 12:00",
+     "at": 60,
+     "raw": "Malik Johnson, Engineering Lead, Cobblestone AI, 45 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Malik",
+     "title": "email opened",
+     "when": "since the booth",
+     "at": 61,
+     "raw": "email opened",
+     "cited": true
+    }
+   ],
+   "worth": 0.4
+  },
+  {
+   "id": "tern",
+   "company": "Tern Analytics",
+   "size": "85 people",
+   "verdict": "push",
+   "deal": 9,
+   "now": 48,
+   "act": 52,
+   "days": 7,
+   "coldBy": "next Mon",
+   "signal": "pricing visit",
+   "curve": "pricing visitors cool in about 10 days",
+   "moved": null,
+   "status": "moving",
+   "check": "Moving, no stall named.",
+   "people": [
+    "Ines Moreau, Platform Lead"
+   ],
+   "more": 2,
+   "why": "Started comparing plans on the pricing page. Odds are already high.",
+   "cites": [
+    "visited pricing"
+   ],
+   "draft": {
+    "kind": "Follow-up email with meeting link",
+    "to": "ines@tern.example",
+    "subject": "Ines, plan sizes for her team",
+    "body": "Hi Ines,\n\nFollowing up on our chat at the booth about plan sizes for her team. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Ines",
+     "title": "Scanned at the booth",
+     "when": "Wed 14:25",
+     "at": 38.416666666666664,
+     "raw": "Ines Moreau, Platform Lead, Tern Analytics, 85 employees"
+    },
+    {
+     "src": "Website",
+     "who": "Ines",
+     "title": "visited pricing",
+     "when": "since the booth",
+     "at": 39.416666666666664,
+     "raw": "visited pricing",
+     "cited": true
+    }
+   ],
+   "worth": 0.4
+  },
+  {
+   "id": "gullwing",
+   "company": "Gullwing",
+   "size": "50 people",
+   "verdict": "push",
+   "deal": 6,
+   "now": 33,
+   "act": 38,
+   "days": 1,
+   "coldBy": "tomorrow",
+   "signal": "booth chat",
+   "curve": "booth chats cool in about 6 days",
+   "moved": null,
+   "status": "moving",
+   "check": "Moving, no stall named.",
+   "people": [
+    "Ben Okoro, Engineering Manager"
+   ],
+   "more": 2,
+   "why": "Asked for a security answer at the booth. Send it with the follow-up.",
+   "cites": [
+    "booth note: security"
+   ],
+   "draft": {
+    "kind": "Follow-up email with meeting link",
+    "to": "ben@gullwing.example",
+    "subject": "Ben, the security answer",
+    "body": "Hi Ben,\n\nFollowing up on our chat at the booth about the security answer. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Ben",
+     "title": "Scanned at the booth",
+     "when": "Wed 11:15",
+     "at": 35.25,
+     "raw": "Ben Okoro, Engineering Manager, Gullwing, 50 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Ben",
+     "title": "Said: security",
+     "when": "since the booth",
+     "at": 36.25,
+     "raw": "booth note: security",
+     "cited": true
+    }
+   ],
+   "worth": 0.3
+  },
+  {
+   "id": "riverbend",
+   "company": "Riverbend Dev",
+   "size": "70 people",
+   "verdict": "push",
+   "deal": 8,
+   "now": 55,
+   "act": 58,
+   "days": 2,
+   "coldBy": "Wed",
+   "signal": "booth demo",
+   "curve": "demo leads cool in about 6 days",
+   "moved": null,
+   "status": "moving",
+   "check": "Moving, no stall named.",
+   "people": [
+    "Sofia Lind, Staff Engineer"
+   ],
+   "more": 2,
+   "why": "Already signed up for a trial on her own. A short note keeps it moving.",
+   "cites": [
+    "signed up for trial"
+   ],
+   "draft": {
+    "kind": "Follow-up email with meeting link",
+    "to": "sofia@riverbend.example",
+    "subject": "Sofia, her first review",
+    "body": "Hi Sofia,\n\nFollowing up on our chat at the booth about her first review. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Sofia",
+     "title": "Scanned at the booth",
+     "when": "Thu 14:45",
+     "at": 62.75,
+     "raw": "Sofia Lind, Staff Engineer, Riverbend Dev, 70 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Sofia",
+     "title": "signed up for trial",
+     "when": "since the booth",
+     "at": 63.75,
+     "raw": "signed up for trial",
+     "cited": true
+    }
+   ],
+   "worth": 0.2
+  },
+  {
+   "id": "ashlar",
+   "company": "Ashlar Systems",
+   "size": "40 people",
+   "verdict": "push",
+   "deal": 5,
+   "now": 28,
+   "act": 32,
+   "days": 2,
+   "coldBy": "Wed",
+   "signal": "booth chat",
+   "curve": "booth chats cool in about 6 days",
+   "moved": null,
+   "status": "moving",
+   "check": "Moving, no stall named.",
+   "people": [
+    "Tomasz Wolny, Founder"
+   ],
+   "more": 1,
+   "why": "Founder asked about the team plan for 15 engineers.",
+   "cites": [
+    "booth note: team plan"
+   ],
+   "draft": {
+    "kind": "Follow-up email with meeting link",
+    "to": "tomasz@ashlar.example",
+    "subject": "Tomasz, the team plan for 15",
+    "body": "Hi Tomasz,\n\nFollowing up on our chat at the booth about the team plan for 15. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Tomasz",
+     "title": "Scanned at the booth",
+     "when": "Thu 09:40",
+     "at": 57.666666666666664,
+     "raw": "Tomasz Wolny, Founder, Ashlar Systems, 40 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Tomasz",
+     "title": "Said: team plan",
+     "when": "since the booth",
+     "at": 58.666666666666664,
+     "raw": "booth note: team plan",
+     "cited": true
+    }
+   ],
+   "worth": 0.2
+  },
+  {
+   "id": "marigold",
+   "company": "Marigold Health",
+   "size": "130 people",
+   "verdict": "keep",
+   "deal": 15,
+   "now": 6,
+   "act": 10,
+   "days": 2,
+   "coldBy": "Wed",
+   "signal": "booth chat",
+   "curve": "booth chats cool in about 6 days",
+   "moved": null,
+   "status": "waiting",
+   "check": "Waiting, not stalled.",
+   "people": [
+    "Hugo Laurent, Engineering Manager"
+   ],
+   "more": 2,
+   "why": "Interested but mid-migration until January. A light touch, no call.",
+   "cites": [
+    "booth note: migration"
+   ],
+   "draft": {
+    "kind": "Nurture touch",
+    "to": "hugo@marigold.example",
+    "subject": "Hugo, reviews during a migration",
+    "body": "Hi Hugo,\n\nA short write-up on reviews during a migration, since we spoke at the booth. No reply needed.\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Hugo",
+     "title": "Scanned at the booth",
+     "when": "Thu 15:30",
+     "at": 63.5,
+     "raw": "Hugo Laurent, Engineering Manager, Marigold Health, 130 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Hugo",
+     "title": "Said: migration",
+     "when": "since the booth",
+     "at": 64.5,
+     "raw": "booth note: migration",
+     "cited": true
+    }
+   ],
+   "worth": 0.6
+  },
+  {
+   "id": "inkwell",
+   "company": "Inkwell Data",
+   "size": "95 people",
+   "verdict": "keep",
+   "deal": 11,
+   "now": 5,
+   "act": 9,
+   "days": 1,
+   "coldBy": "tomorrow",
+   "signal": "booth chat",
+   "curve": "booth chats cool in about 6 days",
+   "moved": null,
+   "status": "waiting",
+   "check": "Waiting, not stalled.",
+   "people": [
+    "Mara Quinn, Staff Engineer"
+   ],
+   "more": 2,
+   "why": "Not the buyer. Her manager decides in Q1.",
+   "cites": [
+    "booth note: not the buyer"
+   ],
+   "draft": {
+    "kind": "Nurture touch",
+    "to": "mara@inkwell.example",
+    "subject": "Mara, a write-up for her manager",
+    "body": "Hi Mara,\n\nA short write-up on a write-up for her manager, since we spoke at the booth. No reply needed.\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Mara",
+     "title": "Scanned at the booth",
+     "when": "Wed 13:05",
+     "at": 37.083333333333336,
+     "raw": "Mara Quinn, Staff Engineer, Inkwell Data, 95 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Mara",
+     "title": "Said: not the buyer",
+     "when": "since the booth",
+     "at": 38.083333333333336,
+     "raw": "booth note: not the buyer",
+     "cited": true
+    }
+   ],
+   "worth": 0.4
+  },
+  {
+   "id": "copperline",
+   "company": "Copperline",
+   "size": "160 people",
+   "verdict": "keep",
+   "deal": 18,
+   "now": 4,
+   "act": 6,
+   "days": 0,
+   "coldBy": "today",
+   "signal": "scan only",
+   "curve": "scan-only leads cool in about 4 days",
+   "moved": null,
+   "status": "waiting",
+   "check": "Waiting, not stalled.",
+   "people": [
+    "Dev Patel, Engineering Manager"
+   ],
+   "more": 2,
+   "why": "Scanned for the giveaway with two teammates. No conversation yet.",
+   "cites": [
+    "scan only"
+   ],
+   "draft": {
+    "kind": "Nurture touch",
+    "to": "dev@copperline.example",
+    "subject": "Dev, what reviews look like on a team like his",
+    "body": "Hi Dev,\n\nA short write-up on what reviews look like on a team like his, since we spoke at the booth. No reply needed.\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Dev",
+     "title": "Scanned at the booth",
+     "when": "Thu 10:15",
+     "at": 58.25,
+     "raw": "Dev Patel, Engineering Manager, Copperline, 160 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Dev",
+     "title": "scan only",
+     "when": "since the booth",
+     "at": 59.25,
+     "raw": "scan only",
+     "cited": true
+    }
+   ],
+   "worth": 0.4
+  },
+  {
+   "id": "slateharbor",
+   "company": "Slate Harbor",
+   "size": "220 people",
+   "verdict": "keep",
+   "deal": 20,
+   "now": 3,
+   "act": 5,
+   "days": 9,
+   "coldBy": "in 9 days",
+   "signal": "pricing visit",
+   "curve": "pricing visitors cool in about 10 days",
+   "moved": null,
+   "status": "waiting",
+   "check": "Waiting, not stalled.",
+   "people": [
+    "Laura Kim, VP Engineering"
+   ],
+   "more": 2,
+   "why": "Read the comparison page once. Budget planning starts next month.",
+   "cites": [
+    "visited comparison"
+   ],
+   "draft": {
+    "kind": "Nurture touch",
+    "to": "laura@slateharbor.example",
+    "subject": "Laura, a side by side for planning",
+    "body": "Hi Laura,\n\nA short write-up on a side by side for planning, since we spoke at the booth. No reply needed.\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Laura",
+     "title": "Scanned at the booth",
+     "when": "Wed 16:00",
+     "at": 40,
+     "raw": "Laura Kim, VP Engineering, Slate Harbor, 220 employees"
+    },
+    {
+     "src": "Website",
+     "who": "Laura",
+     "title": "visited comparison",
+     "when": "since the booth",
+     "at": 41,
+     "raw": "visited comparison",
+     "cited": true
+    }
+   ],
+   "worth": 0.4
+  },
+  {
+   "id": "wrenfield",
+   "company": "Wrenfield",
+   "size": "80 people",
+   "verdict": "keep",
+   "deal": 9,
+   "now": 5,
+   "act": 8,
+   "days": 2,
+   "coldBy": "Wed",
+   "signal": "booth chat",
+   "curve": "booth chats cool in about 6 days",
+   "moved": null,
+   "status": "waiting",
+   "check": "Waiting, not stalled.",
+   "people": [
+    "Paolo Ricci, Engineering Manager"
+   ],
+   "more": 2,
+   "why": "Happy with the current tool until summer.",
+   "cites": [
+    "booth note: renews in summer"
+   ],
+   "draft": {
+    "kind": "Nurture touch",
+    "to": "paolo@wrenfield.example",
+    "subject": "Paolo, what changed since his last tool review",
+    "body": "Hi Paolo,\n\nA short write-up on what changed since his last tool review, since we spoke at the booth. No reply needed.\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Paolo",
+     "title": "Scanned at the booth",
+     "when": "Thu 11:50",
+     "at": 59.833333333333336,
+     "raw": "Paolo Ricci, Engineering Manager, Wrenfield, 80 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Paolo",
+     "title": "Said: renews in summer",
+     "when": "since the booth",
+     "at": 60.833333333333336,
+     "raw": "booth note: renews in summer",
+     "cited": true
+    }
+   ],
+   "worth": 0.3
+  },
+  {
+   "id": "polaris",
+   "company": "Polaris Grid",
+   "size": "300 people",
+   "verdict": "keep",
+   "deal": 25,
+   "now": 2,
+   "act": 3,
+   "days": 0,
+   "coldBy": "today",
+   "signal": "scan only",
+   "curve": "scan-only leads cool in about 4 days",
+   "moved": null,
+   "status": "waiting",
+   "check": "Waiting, not stalled.",
+   "people": [
+    "Amir Haddad, Staff Engineer"
+   ],
+   "more": 2,
+   "why": "Large company but the scan is all there is. Light touch first.",
+   "cites": [
+    "scan only"
+   ],
+   "draft": {
+    "kind": "Nurture touch",
+    "to": "amir@polaris.example",
+    "subject": "Amir, reviews at a company his size",
+    "body": "Hi Amir,\n\nA short write-up on reviews at a company his size, since we spoke at the booth. No reply needed.\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Amir",
+     "title": "Scanned at the booth",
+     "when": "Thu 14:20",
+     "at": 62.333333333333336,
+     "raw": "Amir Haddad, Staff Engineer, Polaris Grid, 300 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Amir",
+     "title": "scan only",
+     "when": "since the booth",
+     "at": 63.333333333333336,
+     "raw": "scan only",
+     "cited": true
+    }
+   ],
+   "worth": 0.3
+  },
+  {
+   "id": "bluefin",
+   "company": "Bluefin Labs",
+   "size": "55 people",
+   "verdict": "keep",
+   "deal": 7,
+   "now": 6,
+   "act": 10,
+   "days": 1,
+   "coldBy": "tomorrow",
+   "signal": "booth demo",
+   "curve": "demo leads cool in about 6 days",
+   "moved": null,
+   "status": "waiting",
+   "check": "Waiting, not stalled.",
+   "people": [
+    "Joy Mensah, Engineering Lead"
+   ],
+   "more": 2,
+   "why": "Liked the demo, said they are hiring first.",
+   "cites": [
+    "booth note: hiring first"
+   ],
+   "draft": {
+    "kind": "Nurture touch",
+    "to": "joy@bluefin.example",
+    "subject": "Joy, reviews while the team grows",
+    "body": "Hi Joy,\n\nA short write-up on reviews while the team grows, since we spoke at the booth. No reply needed.\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Joy",
+     "title": "Scanned at the booth",
+     "when": "Wed 10:10",
+     "at": 34.166666666666664,
+     "raw": "Joy Mensah, Engineering Lead, Bluefin Labs, 55 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Joy",
+     "title": "Said: hiring first",
+     "when": "since the booth",
+     "at": 35.166666666666664,
+     "raw": "booth note: hiring first",
+     "cited": true
+    }
+   ],
+   "worth": 0.3
+  },
+  {
+   "id": "orchard",
+   "company": "Orchard Stack",
+   "size": "65 people",
+   "verdict": "keep",
+   "deal": 8,
+   "now": 4,
+   "act": 6,
+   "days": 0,
+   "coldBy": "today",
+   "signal": "scan only",
+   "curve": "scan-only leads cool in about 4 days",
+   "moved": null,
+   "status": "waiting",
+   "check": "Waiting, not stalled.",
+   "people": [
+    "Felipe Rocha, Engineering Manager"
+   ],
+   "more": 2,
+   "why": "Scanned with two teammates, no notes taken.",
+   "cites": [
+    "scan only"
+   ],
+   "draft": {
+    "kind": "Nurture touch",
+    "to": "felipe@orchard.example",
+    "subject": "Felipe, a two minute look at a review",
+    "body": "Hi Felipe,\n\nA short write-up on a two minute look at a review, since we spoke at the booth. No reply needed.\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Felipe",
+     "title": "Scanned at the booth",
+     "when": "Thu 09:15",
+     "at": 57.25,
+     "raw": "Felipe Rocha, Engineering Manager, Orchard Stack, 65 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Felipe",
+     "title": "scan only",
+     "when": "since the booth",
+     "at": 58.25,
+     "raw": "scan only",
+     "cited": true
+    }
+   ],
+   "worth": 0.2
+  },
+  {
+   "id": "dunmore",
+   "company": "Dunmore Tech",
+   "size": "120 people",
+   "verdict": "keep",
+   "deal": 12,
+   "now": 3,
+   "act": 4,
+   "days": 8,
+   "coldBy": "next Tue",
+   "signal": "pricing visit",
+   "curve": "pricing visitors cool in about 10 days",
+   "moved": null,
+   "status": "waiting",
+   "check": "Waiting, not stalled.",
+   "people": [
+    "Grace Liu, Director of Engineering"
+   ],
+   "more": 1,
+   "why": "One pricing visit, then nothing. Wait for a second signal.",
+   "cites": [
+    "visited pricing"
+   ],
+   "draft": {
+    "kind": "Nurture touch",
+    "to": "grace@dunmore.example",
+    "subject": "Grace, pricing questions teams ask first",
+    "body": "Hi Grace,\n\nA short write-up on pricing questions teams ask first, since we spoke at the booth. No reply needed.\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Grace",
+     "title": "Scanned at the booth",
+     "when": "Tue 15:40",
+     "at": 15.666666666666666,
+     "raw": "Grace Liu, Director of Engineering, Dunmore Tech, 120 employees"
+    },
+    {
+     "src": "Website",
+     "who": "Grace",
+     "title": "visited pricing",
+     "when": "since the booth",
+     "at": 16.666666666666664,
+     "raw": "visited pricing",
+     "cited": true
+    }
+   ],
+   "worth": 0.1
+  },
+  {
+   "id": "halcyon",
+   "company": "Halcyon Ops",
+   "size": "35 people",
+   "verdict": "keep",
+   "deal": 5,
+   "now": 5,
+   "act": 7,
+   "days": 0,
+   "coldBy": "today",
+   "signal": "scan only",
+   "curve": "scan-only leads cool in about 4 days",
+   "moved": null,
+   "status": "waiting",
+   "check": "Waiting, not stalled.",
+   "people": [
+    "Rosa Diaz, Founder"
+   ],
+   "more": 1,
+   "why": "Small team, scan only. Close to the self-serve line.",
+   "cites": [
+    "scan only"
+   ],
+   "draft": {
+    "kind": "Nurture touch",
+    "to": "rosa@halcyon.example",
+    "subject": "Rosa, starting a trial on her own",
+    "body": "Hi Rosa,\n\nA short write-up on starting a trial on her own, since we spoke at the booth. No reply needed.\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Rosa",
+     "title": "Scanned at the booth",
+     "when": "Thu 13:30",
+     "at": 61.5,
+     "raw": "Rosa Diaz, Founder, Halcyon Ops, 35 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Rosa",
+     "title": "scan only",
+     "when": "since the booth",
+     "at": 62.5,
+     "raw": "scan only",
+     "cited": true
+    }
+   ],
+   "worth": 0.1
+  },
+  {
+   "id": "verge",
+   "company": "Verge Robotics",
+   "size": "250 people",
+   "verdict": "keep",
+   "deal": 10,
+   "now": 3,
+   "act": 4,
+   "days": 0,
+   "coldBy": "today",
+   "signal": "scan only",
+   "curve": "scan-only leads cool in about 4 days",
+   "moved": null,
+   "status": "waiting",
+   "check": "Waiting, not stalled.",
+   "people": [
+    "Kofi Asante, Staff Engineer"
+   ],
+   "more": 1,
+   "why": "Scan only, late on Thursday. A light touch costs little.",
+   "cites": [
+    "scan only"
+   ],
+   "draft": {
+    "kind": "Nurture touch",
+    "to": "kofi@verge.example",
+    "subject": "Kofi, reviews on robotics code",
+    "body": "Hi Kofi,\n\nA short write-up on reviews on robotics code, since we spoke at the booth. No reply needed.\n\nTalia"
+   },
+   "steps": [
+    {
+     "src": "Badge scan",
+     "who": "Kofi",
+     "title": "Scanned at the booth",
+     "when": "Thu 16:30",
+     "at": 64.5,
+     "raw": "Kofi Asante, Staff Engineer, Verge Robotics, 250 employees"
+    },
+    {
+     "src": "Booth note",
+     "who": "Kofi",
+     "title": "scan only",
+     "when": "since the booth",
+     "at": 65.5,
+     "raw": "scan only",
+     "cited": true
+    }
+   ],
+   "worth": 0.1
+  }
+ ],
+ "RULED": [
+  {
+   "id": "r1",
+   "name": "Jordan Pike",
+   "what": "Student, State university",
+   "rule": "Dropped by your rule \"students\"",
+   "raw": "Badge: Jordan Pike, Student, State university. Booth note: \"Giveaway only.\""
+  },
+  {
+   "id": "r2",
+   "name": "Sam Ortega",
+   "what": "Engineer at Codeward, a competitor",
+   "rule": "Dropped by your rule \"competitors\"",
+   "raw": "Badge: Sam Ortega, Software Engineer, Codeward. Booth note: \"Asked which models we use and our per seat price.\""
+  },
+  {
+   "id": "r3",
+   "name": "Kai Watanabe",
+   "what": "Founder, Pixelfold Studio, 3 people",
+   "rule": "Moved to Self-serve trials by your rule \"under 10 people\"",
+   "raw": "Badge: Kai Watanabe, Founder, Pixelfold Studio, 3 employees."
+  }
+ ],
+ "MISS": {
+  "company": "Grayline Systems",
+  "name": "Rafael Duarte, Director of Engineering",
+  "steps": [
+   {
+    "src": "Badge scan",
+    "who": "Rafael",
+    "title": "Scanned at KubeCon",
+    "when": "9 weeks ago",
+    "raw": "Rafael Duarte, Director of Engineering, Grayline Systems, 240 employees"
+   },
+   {
+    "src": "Booth note",
+    "who": "Rafael",
+    "title": "Said no budget this year",
+    "when": "9 weeks ago",
+    "raw": "\"No budget this year.\"",
+    "cited": true
+   },
+   {
+    "src": "Verdict",
+    "who": "funnel",
+    "title": "Dropped: no budget",
+    "when": "9 weeks ago",
+    "raw": "Drop, cited the booth note",
+    "stall": true
+   },
+   {
+    "src": "Gmail",
+    "who": "Rafael",
+    "title": "Replied on his own asking for a trial",
+    "when": "4 weeks ago",
+    "raw": "\"Budget freed up early. Can we try it on two repos?\""
+   }
+  ]
+ },
+ "D": {
+  "reinvent": {
+   "held": {
+    "queue": "right 87% of the time",
+    "traces": "stall named right 79%",
+    "leaks": "groups held 91%",
+    "experiments": "predictions off by 2 pts",
+    "changes": "4 of 5 kept their gain",
+    "record": "every verdict, scored"
+   },
+   "accounts": [
+    {
+     "id": "tidewater",
+     "company": "Tidewater Logistics",
+     "size": "900 people",
+     "verdict": "push",
+     "deal": 90,
+     "now": 15,
+     "act": 34,
+     "days": 2,
+     "coldBy": "Wed",
+     "signal": "idle trial",
+     "curve": "idle trials cool in about 5 days",
+     "moved": null,
+     "status": "stalled",
+     "stallWhy": "The trial is open but no repo is connected, so no review has run. Trials that stall here cool in about 5 days.",
+     "check": "Named at Platform Summit for 11 trials. A setup call moved 6 of 11 to their first review.",
+     "people": [
+      "Marcus Oyelaran, Engineering Manager",
+      "Jun Park, Staff Engineer"
+     ],
+     "why": "Two people from one team scanned, then started a trial Friday. No repo connected, so the trial stalls before they see a review.",
+     "cites": [
+      "teammate also scanned",
+      "signed up for trial",
+      "no repo connected"
+     ],
+     "draft": {
+      "kind": "Follow-up email",
+      "to": "marcus.o@tidewater.example",
+      "subject": "Getting your first repo into the trial",
+      "body": "Hi Marcus,\n\nYou and Jun started a trial on Friday. The first review shows up once a repo is connected, which takes about two minutes.\n\nWant me to do it with you on a 15 minute call tomorrow? [meeting link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Marcus",
+       "title": "Scanned at the booth",
+       "when": "Wed 14:05",
+       "at": 38.083333333333336,
+       "raw": "Marcus Oyelaran, Engineering Manager, Tidewater Logistics, 900 employees"
+      },
+      {
+       "src": "Badge scan",
+       "who": "Jun",
+       "title": "Teammate also scanned",
+       "when": "Wed 14:07",
+       "at": 38.11666666666667,
+       "raw": "Jun Park, Staff Engineer, Tidewater Logistics",
+       "cited": true
+      },
+      {
+       "src": "Gmail",
+       "who": "Marcus",
+       "title": "Follow-up sent and opened",
+       "when": "Thu 09:30",
+       "at": 57.5,
+       "raw": "Subject: Good to meet you at re:Invent. Sent Thu 09:30, opened Thu 11:02. Trial link clicked."
+      },
+      {
+       "src": "Product",
+       "who": "Marcus",
+       "title": "Signed up for a trial",
+       "when": "Fri 09:20",
+       "at": 81.33333333333333,
+       "raw": "Workspace \"tidewater-eng\" created, 2 seats",
+       "cited": true
+      },
+      {
+       "src": "Product",
+       "who": "Marcus",
+       "title": "No repo connected after 3 days",
+       "when": "Today",
+       "at": 153,
+       "raw": "Repos connected: 0. Reviews run: 0. Last login Fri 09:41",
+       "cited": true,
+       "stall": true
+      }
+     ],
+     "worth": 17.1
+    },
+    {
+     "id": "corvid",
+     "company": "Corvid Health",
+     "size": "420 people",
+     "verdict": "push",
+     "deal": 62,
+     "now": 22,
+     "act": 48,
+     "days": 0,
+     "coldBy": "today",
+     "signal": "booth demo",
+     "curve": "demo leads cool in about 6 days",
+     "moved": null,
+     "status": "stalled",
+     "stallWhy": "She opened the follow-up twice, but it had no meeting link, so there was nothing to click. Demo leads stall here more than anywhere else.",
+     "check": "Named 9 times at past events. Adding the meeting link moved 5 of 9 to a booked call.",
+     "people": [
+      "Priya Raman, VP Engineering",
+      "Ben Achebe, Staff Engineer"
+     ],
+     "why": "The VP watched the demo and asked to see it on their own PRs. She opened your follow-up twice, then went quiet. Today is the last warm day.",
+     "cites": [
+      "demo at booth",
+      "booth note: own PRs",
+      "email opened 2x"
+     ],
+     "draft": {
+      "kind": "Follow-up email with meeting link",
+      "to": "priya.raman@corvidhealth.example",
+      "subject": "Your PRs, reviewed this week",
+      "body": "Hi Priya,\n\nAt the booth you said reviews on your monorepo take two days. I can run Lintwise on three of your open PRs this week and walk you and Ben through what it caught in 20 minutes.\n\nPick a time that suits you: [meeting link]\n\nThe SOC 2 report you asked about is attached.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Priya",
+       "title": "Scanned at the booth",
+       "when": "Tue 10:42",
+       "at": 10.7,
+       "raw": "Priya Raman, VP Engineering, Corvid Health, 420 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Priya",
+       "title": "Talked with Talia",
+       "when": "Tue 10:50",
+       "at": 10.833333333333334,
+       "raw": "\"Reviews take 2 days on the monorepo. Wants to see it on our own PRs. Asked about SOC 2.\"",
+       "cited": true
+      },
+      {
+       "src": "Demo",
+       "who": "Priya",
+       "title": "Watched the live review demo",
+       "when": "Tue 10:55",
+       "at": 10.916666666666666,
+       "raw": "Demo, 6 min. Asked for the security report.",
+       "cited": true
+      },
+      {
+       "src": "Badge scan",
+       "who": "Ben",
+       "title": "Teammate scanned later",
+       "when": "Tue 15:20",
+       "at": 15.333333333333334,
+       "raw": "Ben Achebe, Staff Engineer, Corvid Health"
+      },
+      {
+       "src": "Gmail",
+       "who": "Priya",
+       "title": "Follow-up sent with no meeting link",
+       "when": "Tue 17:30",
+       "at": 17.5,
+       "raw": "Subject: The PR review demo from the booth. \"Great to meet you today. Happy to show more any time.\" No meeting link, no security report."
+      },
+      {
+       "src": "Gmail",
+       "who": "Priya",
+       "title": "Opened your follow-up twice",
+       "when": "Wed and Thu",
+       "at": 32.2,
+       "raw": "Opened Wed 08:12 and Thu 16:30. No reply. Nothing in the email to click.",
+       "cited": true,
+       "stall": true
+      }
+     ],
+     "worth": 16.1
+    },
+    {
+     "id": "lanternfish",
+     "company": "Lanternfish Payments",
+     "size": "650 people",
+     "verdict": "push",
+     "deal": 54,
+     "now": 25,
+     "act": 41,
+     "days": 10,
+     "coldBy": "in 10 days",
+     "signal": "pricing visit",
+     "curve": "pricing visitors cool in about 10 days",
+     "moved": "Moved up: Dmitri opened pricing 20 min ago",
+     "status": "moving",
+     "check": "Moving again after a late follow-up. He read pricing 20 min ago, so no stall is named.",
+     "people": [
+      "Dmitri Kovac, Head of Engineering"
+     ],
+     "why": "Asked for a call at the booth, never booked it, and just read pricing. Intent is fresh right now.",
+     "cites": [
+      "booth note: wants a call",
+      "visited pricing 20 min ago"
+     ],
+     "draft": {
+      "kind": "Meeting link",
+      "to": "dkovac@lanternfish.example",
+      "subject": "The call you asked for at re:Invent",
+      "body": "Hi Dmitri,\n\nYou asked for a call to go through how reviews handle your payments code. Here are three times this week: [meeting link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Dmitri",
+       "title": "Scanned at the booth",
+       "when": "Wed 11:30",
+       "at": 35.5,
+       "raw": "Dmitri Kovac, Head of Engineering, Lanternfish Payments, 650 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Dmitri",
+       "title": "Asked for a call",
+       "when": "Wed 11:36",
+       "at": 35.6,
+       "raw": "\"Wants a call next week. Cares about PCI scope in reviews.\"",
+       "cited": true
+      },
+      {
+       "src": "Gmail",
+       "who": "Dmitri",
+       "title": "Follow-up sent 2 days after the scan",
+       "when": "Fri 14:00",
+       "at": 86,
+       "raw": "Subject: Following up from re:Invent. Sent Fri 14:00, 50 hours after the scan."
+      },
+      {
+       "src": "Gmail",
+       "who": "Dmitri",
+       "title": "Opened the follow-up, did not book",
+       "when": "Sat 08:10",
+       "at": 104.16666666666667,
+       "raw": "Opened Sat 08:10. Meeting link not clicked."
+      },
+      {
+       "src": "Website",
+       "who": "Dmitri",
+       "title": "Read the pricing page",
+       "when": "20 min ago",
+       "at": 153.16666666666666,
+       "raw": "lintwise-ai.example/pricing for 2 min 40 s, then /security",
+       "cited": true
+      }
+     ],
+     "worth": 8.6
+    },
+    {
+     "id": "bramblecode",
+     "company": "Bramblecode",
+     "size": "180 people",
+     "verdict": "push",
+     "deal": 28,
+     "now": 30,
+     "act": 52,
+     "days": 6,
+     "coldBy": "Sun",
+     "signal": "pricing visit",
+     "curve": "pricing visitors cool in about 10 days",
+     "moved": null,
+     "status": "moving",
+     "check": "Moving: three pricing visits since the follow-up. No stall named.",
+     "people": [
+      "Lena Hartmann, Platform Lead"
+     ],
+     "why": "Budget is approved for Q1 and she read the team plan three times. A quote now beats the other tool she is comparing.",
+     "cites": [
+      "booth note: budget approved",
+      "visited pricing 3x"
+     ],
+     "draft": {
+      "kind": "Follow-up email with quote",
+      "to": "lena@bramblecode.example",
+      "subject": "Team plan for 40 engineers",
+      "body": "Hi Lena,\n\nYou mentioned Q1 budget is approved. Here is the team plan priced for 40 engineers, with the annual discount.\n\nIf it helps, I can send a one page summary for your finance team. Should I?\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Lena",
+       "title": "Scanned at the booth",
+       "when": "Tue 13:12",
+       "at": 13.2,
+       "raw": "Lena Hartmann, Platform Lead, Bramblecode, 180 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Lena",
+       "title": "Talked with Sean",
+       "when": "Tue 13:20",
+       "at": 13.333333333333334,
+       "raw": "\"Budget approved for Q1. 40 engineers. Comparing two tools.\"",
+       "cited": true
+      },
+      {
+       "src": "Gmail",
+       "who": "Lena",
+       "title": "Follow-up sent and opened",
+       "when": "Wed 09:00",
+       "at": 33,
+       "raw": "Subject: Good to meet you at re:Invent. Sent Wed 09:00, opened Wed 09:40."
+      },
+      {
+       "src": "Website",
+       "who": "Lena",
+       "title": "Read pricing three times",
+       "when": "Wed to Thu",
+       "at": 66.03333333333333,
+       "raw": "/pricing x3, /pricing/team x2, last visit Thu 18:02",
+       "cited": true
+      }
+     ],
+     "worth": 6.2
+    },
+    {
+     "id": "northgate",
+     "company": "Northgate Analytics",
+     "size": "1,400 people",
+     "verdict": "keep",
+     "deal": 110,
+     "now": 4,
+     "act": 6,
+     "days": 2,
+     "coldBy": "Wed",
+     "signal": "booth demo",
+     "curve": "demo leads cool in about 6 days",
+     "moved": null,
+     "status": "waiting",
+     "check": "Waiting on Q2 budget, not stalled. The nurture touch is drafted for 2 weeks out.",
+     "people": [
+      "Aisha Bello, Staff Engineer"
+     ],
+     "why": "Liked the demo but budget opens in Q2. A call now changes little; a light touch keeps her warm until planning.",
+     "cites": [
+      "demo at booth",
+      "booth note: Q2 budget"
+     ],
+     "draft": {
+      "kind": "Nurture touch, sends in 2 weeks",
+      "to": "aisha.bello@northgate.example",
+      "subject": "How a team your size cut review time",
+      "body": "Hi Aisha,\n\nSince Q2 is when budget opens, here is a short write-up from a team your size. No reply needed. I will check in when your planning starts.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Aisha",
+       "title": "Scanned at the booth",
+       "when": "Thu 15:10",
+       "at": 63.166666666666664,
+       "raw": "Aisha Bello, Staff Engineer, Northgate Analytics, 1,400 employees"
+      },
+      {
+       "src": "Demo",
+       "who": "Aisha",
+       "title": "Watched the live review demo",
+       "when": "Thu 15:14",
+       "at": 63.233333333333334,
+       "raw": "Demo, 8 min",
+       "cited": true
+      },
+      {
+       "src": "Booth note",
+       "who": "Aisha",
+       "title": "Budget opens in Q2",
+       "when": "Thu 15:25",
+       "at": 63.416666666666664,
+       "raw": "\"Loved it. No budget until Q2 planning.\"",
+       "cited": true
+      },
+      {
+       "src": "Gmail",
+       "who": "Aisha",
+       "title": "Follow-up sent with no meeting link",
+       "when": "Fri 09:00",
+       "at": 81,
+       "raw": "Subject: Thanks for stopping by. No meeting link. Opened once, Fri 12:40."
+      }
+     ],
+     "worth": 2.2
+    },
+    {
+     "id": "fernway",
+     "company": "Fernway",
+     "size": "300 people",
+     "verdict": "keep",
+     "deal": 40,
+     "now": 9,
+     "act": 12,
+     "days": 8,
+     "coldBy": "next Tue",
+     "signal": "comparison page",
+     "curve": "pricing visitors cool in about 10 days",
+     "moved": null,
+     "status": "waiting",
+     "check": "Waiting on her March renewal, not stalled.",
+     "people": [
+      "Hannah Lindqvist, VP Engineering"
+     ],
+     "why": "Her current tool contract ends in March and she read the comparison page. Reach her before the renewal, not now.",
+     "cites": [
+      "booth note: contract ends March",
+      "visited comparison"
+     ],
+     "draft": {
+      "kind": "Nurture touch, sends early February",
+      "to": "hannah@fernway.example",
+      "subject": "Before your March renewal",
+      "body": "Hi Hannah,\n\nYou mentioned your current contract ends in March. I will send a side by side on your own PRs in early February so you have it before the renewal call.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Hannah",
+       "title": "Scanned at the booth",
+       "when": "Wed 16:40",
+       "at": 40.666666666666664,
+       "raw": "Hannah Lindqvist, VP Engineering, Fernway, 300 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Hannah",
+       "title": "Contract ends in March",
+       "when": "Wed 16:45",
+       "at": 40.75,
+       "raw": "\"Locked in until March. Open to switching.\"",
+       "cited": true
+      },
+      {
+       "src": "Website",
+       "who": "Hannah",
+       "title": "Read the comparison page",
+       "when": "Sat 20:11",
+       "at": 116.18333333333334,
+       "raw": "/compare for 4 min",
+       "cited": true
+      }
+     ],
+     "worth": 1.2
+    },
+    {
+     "id": "quarry",
+     "company": "Quarry Labs",
+     "size": "60 people",
+     "verdict": "keep",
+     "deal": 12,
+     "now": 8,
+     "act": 14,
+     "days": 2,
+     "coldBy": "Wed",
+     "signal": "booth chat",
+     "curve": "booth chats cool in about 6 days",
+     "moved": null,
+     "status": "stalled",
+     "stallWhy": "The first email went out 48 hours after the scan and was never opened. By then the booth chat was cold.",
+     "check": "Named 14 times at past events. A same-day follow-up moved 4 of 14 to a reply.",
+     "people": [
+      "Tomás Reyes, Engineering Manager"
+     ],
+     "why": "Short booth chat about GitLab support and no email opens. Answer his one question and see if he bites.",
+     "cites": [
+      "booth note: GitLab",
+      "email not opened"
+     ],
+     "draft": {
+      "kind": "Nurture touch",
+      "to": "tomas@quarrylabs.example",
+      "subject": "Yes, it works on GitLab",
+      "body": "Hi Tomás,\n\nQuick answer to your booth question: Lintwise reviews GitLab merge requests the same way it does GitHub PRs. Setup notes are here: [link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Tomás",
+       "title": "Scanned at the booth",
+       "when": "Thu 10:02",
+       "at": 58.03333333333333,
+       "raw": "Tomás Reyes, Engineering Manager, Quarry Labs, 60 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Tomás",
+       "title": "Asked about GitLab",
+       "when": "Thu 10:04",
+       "at": 58.06666666666667,
+       "raw": "\"On GitLab. Asked if it works there.\"",
+       "cited": true
+      },
+      {
+       "src": "Gmail",
+       "who": "Tomás",
+       "title": "Follow-up sent 2 days later, not opened",
+       "when": "Sat 10:15",
+       "at": 106.25,
+       "raw": "Subject: Following up from re:Invent. Sent Sat 10:15, 48 hours after the scan. Not opened.",
+       "cited": true,
+       "stall": true
+      }
+     ],
+     "worth": 0.7
+    },
+    {
+     "id": "saffron",
+     "company": "Saffron Ledger",
+     "size": "140 people",
+     "verdict": "push",
+     "deal": 14,
+     "now": 40,
+     "act": 44,
+     "days": 2,
+     "coldBy": "Wed",
+     "signal": "booth chat",
+     "curve": "booth chats cool in about 6 days",
+     "moved": null,
+     "status": "moving",
+     "check": "Moving, no stall named.",
+     "people": [
+      "Nia Adeyemi, Engineering Manager"
+     ],
+     "more": 2,
+     "why": "Already replied to the thank-you email. A meeting link adds a little on a small deal.",
+     "cites": [
+      "replied to thank-you"
+     ],
+     "draft": {
+      "kind": "Follow-up email with meeting link",
+      "to": "nia@saffron.example",
+      "subject": "Nia, review time on her team",
+      "body": "Hi Nia,\n\nFollowing up on our chat at the booth about review time on her team. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Nia",
+       "title": "Scanned at the booth",
+       "when": "Thu 11:05",
+       "at": 59.083333333333336,
+       "raw": "Nia Adeyemi, Engineering Manager, Saffron Ledger, 140 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Nia",
+       "title": "replied to thank-you",
+       "when": "since the booth",
+       "at": 60.083333333333336,
+       "raw": "replied to thank-you",
+       "cited": true
+      }
+     ],
+     "worth": 0.6
+    },
+    {
+     "id": "pebblebrook",
+     "company": "Pebblebrook",
+     "size": "90 people",
+     "verdict": "push",
+     "deal": 12,
+     "now": 45,
+     "act": 50,
+     "days": 2,
+     "coldBy": "Wed",
+     "signal": "booth demo",
+     "curve": "demo leads cool in about 6 days",
+     "moved": null,
+     "status": "moving",
+     "check": "Moving, no stall named.",
+     "people": [
+      "Owen Clarke, Staff Engineer"
+     ],
+     "more": 2,
+     "why": "Watched the demo with two teammates and asked for a trial link.",
+     "cites": [
+      "demo at booth"
+     ],
+     "draft": {
+      "kind": "Follow-up email with meeting link",
+      "to": "owen@pebblebrook.example",
+      "subject": "Owen, the trial link he asked for",
+      "body": "Hi Owen,\n\nFollowing up on our chat at the booth about the trial link he asked for. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Owen",
+       "title": "Scanned at the booth",
+       "when": "Thu 13:40",
+       "at": 61.666666666666664,
+       "raw": "Owen Clarke, Staff Engineer, Pebblebrook, 90 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Owen",
+       "title": "demo at booth",
+       "when": "since the booth",
+       "at": 62.666666666666664,
+       "raw": "demo at booth",
+       "cited": true
+      }
+     ],
+     "worth": 0.6
+    },
+    {
+     "id": "kiln",
+     "company": "Kiln & Co",
+     "size": "110 people",
+     "verdict": "push",
+     "deal": 10,
+     "now": 38,
+     "act": 43,
+     "days": 1,
+     "coldBy": "tomorrow",
+     "signal": "booth chat",
+     "curve": "booth chats cool in about 6 days",
+     "moved": null,
+     "status": "moving",
+     "check": "Moving, no stall named.",
+     "people": [
+      "Ravi Shah, Platform Lead"
+     ],
+     "more": 2,
+     "why": "Asked how reviews handle Terraform. Three of his team scanned.",
+     "cites": [
+      "booth note: Terraform"
+     ],
+     "draft": {
+      "kind": "Follow-up email with meeting link",
+      "to": "ravi@kiln.example",
+      "subject": "Ravi, reviews on Terraform changes",
+      "body": "Hi Ravi,\n\nFollowing up on our chat at the booth about reviews on Terraform changes. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Ravi",
+       "title": "Scanned at the booth",
+       "when": "Wed 15:20",
+       "at": 39.333333333333336,
+       "raw": "Ravi Shah, Platform Lead, Kiln & Co, 110 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Ravi",
+       "title": "Said: Terraform",
+       "when": "since the booth",
+       "at": 40.333333333333336,
+       "raw": "booth note: Terraform",
+       "cited": true
+      }
+     ],
+     "worth": 0.5
+    },
+    {
+     "id": "mistral",
+     "company": "Mistral Row",
+     "size": "75 people",
+     "verdict": "push",
+     "deal": 9,
+     "now": 42,
+     "act": 47,
+     "days": 2,
+     "coldBy": "Wed",
+     "signal": "booth demo",
+     "curve": "demo leads cool in about 6 days",
+     "moved": null,
+     "status": "moving",
+     "check": "Moving, no stall named.",
+     "people": [
+      "Elena Varga, Engineering Manager"
+     ],
+     "more": 2,
+     "why": "Demo plus a pricing question at the booth. Small team, quick yes or no.",
+     "cites": [
+      "booth note: pricing"
+     ],
+     "draft": {
+      "kind": "Follow-up email with meeting link",
+      "to": "elena@mistral.example",
+      "subject": "Elena, pricing for 20 engineers",
+      "body": "Hi Elena,\n\nFollowing up on our chat at the booth about pricing for 20 engineers. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Elena",
+       "title": "Scanned at the booth",
+       "when": "Thu 10:30",
+       "at": 58.5,
+       "raw": "Elena Varga, Engineering Manager, Mistral Row, 75 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Elena",
+       "title": "Said: pricing",
+       "when": "since the booth",
+       "at": 59.5,
+       "raw": "booth note: pricing",
+       "cited": true
+      }
+     ],
+     "worth": 0.5
+    },
+    {
+     "id": "hollis",
+     "company": "Hollis Freight",
+     "size": "200 people",
+     "verdict": "push",
+     "deal": 16,
+     "now": 52,
+     "act": 55,
+     "days": 6,
+     "coldBy": "Sun",
+     "signal": "pricing visit",
+     "curve": "pricing visitors cool in about 10 days",
+     "moved": null,
+     "status": "moving",
+     "check": "Moving, no stall named.",
+     "people": [
+      "Gareth Bloom, Director of Engineering"
+     ],
+     "more": 2,
+     "why": "Read pricing twice since the booth. Likely to book on his own; a link makes it easy.",
+     "cites": [
+      "visited pricing 2x"
+     ],
+     "draft": {
+      "kind": "Follow-up email with meeting link",
+      "to": "gareth@hollis.example",
+      "subject": "Gareth, the team plan",
+      "body": "Hi Gareth,\n\nFollowing up on our chat at the booth about the team plan. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Gareth",
+       "title": "Scanned at the booth",
+       "when": "Wed 09:50",
+       "at": 33.833333333333336,
+       "raw": "Gareth Bloom, Director of Engineering, Hollis Freight, 200 employees"
+      },
+      {
+       "src": "Website",
+       "who": "Gareth",
+       "title": "visited pricing 2x",
+       "when": "since the booth",
+       "at": 34.833333333333336,
+       "raw": "visited pricing 2x",
+       "cited": true
+      }
+     ],
+     "worth": 0.5
+    },
+    {
+     "id": "brightwater",
+     "company": "Brightwater IO",
+     "size": "60 people",
+     "verdict": "push",
+     "deal": 8,
+     "now": 35,
+     "act": 40,
+     "days": 2,
+     "coldBy": "Wed",
+     "signal": "booth chat",
+     "curve": "booth chats cool in about 6 days",
+     "moved": null,
+     "status": "moving",
+     "check": "Moving, no stall named.",
+     "people": [
+      "Chloe Martin, CTO"
+     ],
+     "more": 2,
+     "why": "The CTO asked for a call next week. Small deal, but she decides alone.",
+     "cites": [
+      "booth note: wants a call"
+     ],
+     "draft": {
+      "kind": "Follow-up email with meeting link",
+      "to": "chloe@brightwater.example",
+      "subject": "Chloe, the call she asked for",
+      "body": "Hi Chloe,\n\nFollowing up on our chat at the booth about the call she asked for. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Chloe",
+       "title": "Scanned at the booth",
+       "when": "Thu 16:10",
+       "at": 64.16666666666667,
+       "raw": "Chloe Martin, CTO, Brightwater IO, 60 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Chloe",
+       "title": "Said: wants a call",
+       "when": "since the booth",
+       "at": 65.16666666666667,
+       "raw": "booth note: wants a call",
+       "cited": true
+      }
+     ],
+     "worth": 0.4
+    },
+    {
+     "id": "cobblestone",
+     "company": "Cobblestone AI",
+     "size": "45 people",
+     "verdict": "push",
+     "deal": 7,
+     "now": 30,
+     "act": 36,
+     "days": 2,
+     "coldBy": "Wed",
+     "signal": "booth demo",
+     "curve": "demo leads cool in about 6 days",
+     "moved": null,
+     "status": "moving",
+     "check": "Moving, no stall named.",
+     "people": [
+      "Malik Johnson, Engineering Lead"
+     ],
+     "more": 2,
+     "why": "Liked the demo and opened the follow-up the same hour.",
+     "cites": [
+      "email opened"
+     ],
+     "draft": {
+      "kind": "Follow-up email with meeting link",
+      "to": "malik@cobblestone.example",
+      "subject": "Malik, reviews on model code",
+      "body": "Hi Malik,\n\nFollowing up on our chat at the booth about reviews on model code. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Malik",
+       "title": "Scanned at the booth",
+       "when": "Thu 12:00",
+       "at": 60,
+       "raw": "Malik Johnson, Engineering Lead, Cobblestone AI, 45 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Malik",
+       "title": "email opened",
+       "when": "since the booth",
+       "at": 61,
+       "raw": "email opened",
+       "cited": true
+      }
+     ],
+     "worth": 0.4
+    },
+    {
+     "id": "tern",
+     "company": "Tern Analytics",
+     "size": "85 people",
+     "verdict": "push",
+     "deal": 9,
+     "now": 48,
+     "act": 52,
+     "days": 7,
+     "coldBy": "next Mon",
+     "signal": "pricing visit",
+     "curve": "pricing visitors cool in about 10 days",
+     "moved": null,
+     "status": "moving",
+     "check": "Moving, no stall named.",
+     "people": [
+      "Ines Moreau, Platform Lead"
+     ],
+     "more": 2,
+     "why": "Started comparing plans on the pricing page. Odds are already high.",
+     "cites": [
+      "visited pricing"
+     ],
+     "draft": {
+      "kind": "Follow-up email with meeting link",
+      "to": "ines@tern.example",
+      "subject": "Ines, plan sizes for her team",
+      "body": "Hi Ines,\n\nFollowing up on our chat at the booth about plan sizes for her team. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Ines",
+       "title": "Scanned at the booth",
+       "when": "Wed 14:25",
+       "at": 38.416666666666664,
+       "raw": "Ines Moreau, Platform Lead, Tern Analytics, 85 employees"
+      },
+      {
+       "src": "Website",
+       "who": "Ines",
+       "title": "visited pricing",
+       "when": "since the booth",
+       "at": 39.416666666666664,
+       "raw": "visited pricing",
+       "cited": true
+      }
+     ],
+     "worth": 0.4
+    },
+    {
+     "id": "gullwing",
+     "company": "Gullwing",
+     "size": "50 people",
+     "verdict": "push",
+     "deal": 6,
+     "now": 33,
+     "act": 38,
+     "days": 1,
+     "coldBy": "tomorrow",
+     "signal": "booth chat",
+     "curve": "booth chats cool in about 6 days",
+     "moved": null,
+     "status": "moving",
+     "check": "Moving, no stall named.",
+     "people": [
+      "Ben Okoro, Engineering Manager"
+     ],
+     "more": 2,
+     "why": "Asked for a security answer at the booth. Send it with the follow-up.",
+     "cites": [
+      "booth note: security"
+     ],
+     "draft": {
+      "kind": "Follow-up email with meeting link",
+      "to": "ben@gullwing.example",
+      "subject": "Ben, the security answer",
+      "body": "Hi Ben,\n\nFollowing up on our chat at the booth about the security answer. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Ben",
+       "title": "Scanned at the booth",
+       "when": "Wed 11:15",
+       "at": 35.25,
+       "raw": "Ben Okoro, Engineering Manager, Gullwing, 50 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Ben",
+       "title": "Said: security",
+       "when": "since the booth",
+       "at": 36.25,
+       "raw": "booth note: security",
+       "cited": true
+      }
+     ],
+     "worth": 0.3
+    },
+    {
+     "id": "riverbend",
+     "company": "Riverbend Dev",
+     "size": "70 people",
+     "verdict": "push",
+     "deal": 8,
+     "now": 55,
+     "act": 58,
+     "days": 2,
+     "coldBy": "Wed",
+     "signal": "booth demo",
+     "curve": "demo leads cool in about 6 days",
+     "moved": null,
+     "status": "moving",
+     "check": "Moving, no stall named.",
+     "people": [
+      "Sofia Lind, Staff Engineer"
+     ],
+     "more": 2,
+     "why": "Already signed up for a trial on her own. A short note keeps it moving.",
+     "cites": [
+      "signed up for trial"
+     ],
+     "draft": {
+      "kind": "Follow-up email with meeting link",
+      "to": "sofia@riverbend.example",
+      "subject": "Sofia, her first review",
+      "body": "Hi Sofia,\n\nFollowing up on our chat at the booth about her first review. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Sofia",
+       "title": "Scanned at the booth",
+       "when": "Thu 14:45",
+       "at": 62.75,
+       "raw": "Sofia Lind, Staff Engineer, Riverbend Dev, 70 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Sofia",
+       "title": "signed up for trial",
+       "when": "since the booth",
+       "at": 63.75,
+       "raw": "signed up for trial",
+       "cited": true
+      }
+     ],
+     "worth": 0.2
+    },
+    {
+     "id": "ashlar",
+     "company": "Ashlar Systems",
+     "size": "40 people",
+     "verdict": "push",
+     "deal": 5,
+     "now": 28,
+     "act": 32,
+     "days": 2,
+     "coldBy": "Wed",
+     "signal": "booth chat",
+     "curve": "booth chats cool in about 6 days",
+     "moved": null,
+     "status": "moving",
+     "check": "Moving, no stall named.",
+     "people": [
+      "Tomasz Wolny, Founder"
+     ],
+     "more": 1,
+     "why": "Founder asked about the team plan for 15 engineers.",
+     "cites": [
+      "booth note: team plan"
+     ],
+     "draft": {
+      "kind": "Follow-up email with meeting link",
+      "to": "tomasz@ashlar.example",
+      "subject": "Tomasz, the team plan for 15",
+      "body": "Hi Tomasz,\n\nFollowing up on our chat at the booth about the team plan for 15. Here is a time to see it on your own code: [meeting link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Tomasz",
+       "title": "Scanned at the booth",
+       "when": "Thu 09:40",
+       "at": 57.666666666666664,
+       "raw": "Tomasz Wolny, Founder, Ashlar Systems, 40 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Tomasz",
+       "title": "Said: team plan",
+       "when": "since the booth",
+       "at": 58.666666666666664,
+       "raw": "booth note: team plan",
+       "cited": true
+      }
+     ],
+     "worth": 0.2
+    },
+    {
+     "id": "marigold",
+     "company": "Marigold Health",
+     "size": "130 people",
+     "verdict": "keep",
+     "deal": 15,
+     "now": 6,
+     "act": 10,
+     "days": 2,
+     "coldBy": "Wed",
+     "signal": "booth chat",
+     "curve": "booth chats cool in about 6 days",
+     "moved": null,
+     "status": "waiting",
+     "check": "Waiting, not stalled.",
+     "people": [
+      "Hugo Laurent, Engineering Manager"
+     ],
+     "more": 2,
+     "why": "Interested but mid-migration until January. A light touch, no call.",
+     "cites": [
+      "booth note: migration"
+     ],
+     "draft": {
+      "kind": "Nurture touch",
+      "to": "hugo@marigold.example",
+      "subject": "Hugo, reviews during a migration",
+      "body": "Hi Hugo,\n\nA short write-up on reviews during a migration, since we spoke at the booth. No reply needed.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Hugo",
+       "title": "Scanned at the booth",
+       "when": "Thu 15:30",
+       "at": 63.5,
+       "raw": "Hugo Laurent, Engineering Manager, Marigold Health, 130 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Hugo",
+       "title": "Said: migration",
+       "when": "since the booth",
+       "at": 64.5,
+       "raw": "booth note: migration",
+       "cited": true
+      }
+     ],
+     "worth": 0.6
+    },
+    {
+     "id": "inkwell",
+     "company": "Inkwell Data",
+     "size": "95 people",
+     "verdict": "keep",
+     "deal": 11,
+     "now": 5,
+     "act": 9,
+     "days": 1,
+     "coldBy": "tomorrow",
+     "signal": "booth chat",
+     "curve": "booth chats cool in about 6 days",
+     "moved": null,
+     "status": "waiting",
+     "check": "Waiting, not stalled.",
+     "people": [
+      "Mara Quinn, Staff Engineer"
+     ],
+     "more": 2,
+     "why": "Not the buyer. Her manager decides in Q1.",
+     "cites": [
+      "booth note: not the buyer"
+     ],
+     "draft": {
+      "kind": "Nurture touch",
+      "to": "mara@inkwell.example",
+      "subject": "Mara, a write-up for her manager",
+      "body": "Hi Mara,\n\nA short write-up on a write-up for her manager, since we spoke at the booth. No reply needed.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Mara",
+       "title": "Scanned at the booth",
+       "when": "Wed 13:05",
+       "at": 37.083333333333336,
+       "raw": "Mara Quinn, Staff Engineer, Inkwell Data, 95 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Mara",
+       "title": "Said: not the buyer",
+       "when": "since the booth",
+       "at": 38.083333333333336,
+       "raw": "booth note: not the buyer",
+       "cited": true
+      }
+     ],
+     "worth": 0.4
+    },
+    {
+     "id": "copperline",
+     "company": "Copperline",
+     "size": "160 people",
+     "verdict": "keep",
+     "deal": 18,
+     "now": 4,
+     "act": 6,
+     "days": 0,
+     "coldBy": "today",
+     "signal": "scan only",
+     "curve": "scan-only leads cool in about 4 days",
+     "moved": null,
+     "status": "waiting",
+     "check": "Waiting, not stalled.",
+     "people": [
+      "Dev Patel, Engineering Manager"
+     ],
+     "more": 2,
+     "why": "Scanned for the giveaway with two teammates. No conversation yet.",
+     "cites": [
+      "scan only"
+     ],
+     "draft": {
+      "kind": "Nurture touch",
+      "to": "dev@copperline.example",
+      "subject": "Dev, what reviews look like on a team like his",
+      "body": "Hi Dev,\n\nA short write-up on what reviews look like on a team like his, since we spoke at the booth. No reply needed.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Dev",
+       "title": "Scanned at the booth",
+       "when": "Thu 10:15",
+       "at": 58.25,
+       "raw": "Dev Patel, Engineering Manager, Copperline, 160 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Dev",
+       "title": "scan only",
+       "when": "since the booth",
+       "at": 59.25,
+       "raw": "scan only",
+       "cited": true
+      }
+     ],
+     "worth": 0.4
+    },
+    {
+     "id": "slateharbor",
+     "company": "Slate Harbor",
+     "size": "220 people",
+     "verdict": "keep",
+     "deal": 20,
+     "now": 3,
+     "act": 5,
+     "days": 9,
+     "coldBy": "in 9 days",
+     "signal": "pricing visit",
+     "curve": "pricing visitors cool in about 10 days",
+     "moved": null,
+     "status": "waiting",
+     "check": "Waiting, not stalled.",
+     "people": [
+      "Laura Kim, VP Engineering"
+     ],
+     "more": 2,
+     "why": "Read the comparison page once. Budget planning starts next month.",
+     "cites": [
+      "visited comparison"
+     ],
+     "draft": {
+      "kind": "Nurture touch",
+      "to": "laura@slateharbor.example",
+      "subject": "Laura, a side by side for planning",
+      "body": "Hi Laura,\n\nA short write-up on a side by side for planning, since we spoke at the booth. No reply needed.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Laura",
+       "title": "Scanned at the booth",
+       "when": "Wed 16:00",
+       "at": 40,
+       "raw": "Laura Kim, VP Engineering, Slate Harbor, 220 employees"
+      },
+      {
+       "src": "Website",
+       "who": "Laura",
+       "title": "visited comparison",
+       "when": "since the booth",
+       "at": 41,
+       "raw": "visited comparison",
+       "cited": true
+      }
+     ],
+     "worth": 0.4
+    },
+    {
+     "id": "wrenfield",
+     "company": "Wrenfield",
+     "size": "80 people",
+     "verdict": "keep",
+     "deal": 9,
+     "now": 5,
+     "act": 8,
+     "days": 2,
+     "coldBy": "Wed",
+     "signal": "booth chat",
+     "curve": "booth chats cool in about 6 days",
+     "moved": null,
+     "status": "waiting",
+     "check": "Waiting, not stalled.",
+     "people": [
+      "Paolo Ricci, Engineering Manager"
+     ],
+     "more": 2,
+     "why": "Happy with the current tool until summer.",
+     "cites": [
+      "booth note: renews in summer"
+     ],
+     "draft": {
+      "kind": "Nurture touch",
+      "to": "paolo@wrenfield.example",
+      "subject": "Paolo, what changed since his last tool review",
+      "body": "Hi Paolo,\n\nA short write-up on what changed since his last tool review, since we spoke at the booth. No reply needed.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Paolo",
+       "title": "Scanned at the booth",
+       "when": "Thu 11:50",
+       "at": 59.833333333333336,
+       "raw": "Paolo Ricci, Engineering Manager, Wrenfield, 80 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Paolo",
+       "title": "Said: renews in summer",
+       "when": "since the booth",
+       "at": 60.833333333333336,
+       "raw": "booth note: renews in summer",
+       "cited": true
+      }
+     ],
+     "worth": 0.3
+    },
+    {
+     "id": "polaris",
+     "company": "Polaris Grid",
+     "size": "300 people",
+     "verdict": "keep",
+     "deal": 25,
+     "now": 2,
+     "act": 3,
+     "days": 0,
+     "coldBy": "today",
+     "signal": "scan only",
+     "curve": "scan-only leads cool in about 4 days",
+     "moved": null,
+     "status": "waiting",
+     "check": "Waiting, not stalled.",
+     "people": [
+      "Amir Haddad, Staff Engineer"
+     ],
+     "more": 2,
+     "why": "Large company but the scan is all there is. Light touch first.",
+     "cites": [
+      "scan only"
+     ],
+     "draft": {
+      "kind": "Nurture touch",
+      "to": "amir@polaris.example",
+      "subject": "Amir, reviews at a company his size",
+      "body": "Hi Amir,\n\nA short write-up on reviews at a company his size, since we spoke at the booth. No reply needed.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Amir",
+       "title": "Scanned at the booth",
+       "when": "Thu 14:20",
+       "at": 62.333333333333336,
+       "raw": "Amir Haddad, Staff Engineer, Polaris Grid, 300 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Amir",
+       "title": "scan only",
+       "when": "since the booth",
+       "at": 63.333333333333336,
+       "raw": "scan only",
+       "cited": true
+      }
+     ],
+     "worth": 0.3
+    },
+    {
+     "id": "bluefin",
+     "company": "Bluefin Labs",
+     "size": "55 people",
+     "verdict": "keep",
+     "deal": 7,
+     "now": 6,
+     "act": 10,
+     "days": 1,
+     "coldBy": "tomorrow",
+     "signal": "booth demo",
+     "curve": "demo leads cool in about 6 days",
+     "moved": null,
+     "status": "waiting",
+     "check": "Waiting, not stalled.",
+     "people": [
+      "Joy Mensah, Engineering Lead"
+     ],
+     "more": 2,
+     "why": "Liked the demo, said they are hiring first.",
+     "cites": [
+      "booth note: hiring first"
+     ],
+     "draft": {
+      "kind": "Nurture touch",
+      "to": "joy@bluefin.example",
+      "subject": "Joy, reviews while the team grows",
+      "body": "Hi Joy,\n\nA short write-up on reviews while the team grows, since we spoke at the booth. No reply needed.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Joy",
+       "title": "Scanned at the booth",
+       "when": "Wed 10:10",
+       "at": 34.166666666666664,
+       "raw": "Joy Mensah, Engineering Lead, Bluefin Labs, 55 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Joy",
+       "title": "Said: hiring first",
+       "when": "since the booth",
+       "at": 35.166666666666664,
+       "raw": "booth note: hiring first",
+       "cited": true
+      }
+     ],
+     "worth": 0.3
+    },
+    {
+     "id": "orchard",
+     "company": "Orchard Stack",
+     "size": "65 people",
+     "verdict": "keep",
+     "deal": 8,
+     "now": 4,
+     "act": 6,
+     "days": 0,
+     "coldBy": "today",
+     "signal": "scan only",
+     "curve": "scan-only leads cool in about 4 days",
+     "moved": null,
+     "status": "waiting",
+     "check": "Waiting, not stalled.",
+     "people": [
+      "Felipe Rocha, Engineering Manager"
+     ],
+     "more": 2,
+     "why": "Scanned with two teammates, no notes taken.",
+     "cites": [
+      "scan only"
+     ],
+     "draft": {
+      "kind": "Nurture touch",
+      "to": "felipe@orchard.example",
+      "subject": "Felipe, a two minute look at a review",
+      "body": "Hi Felipe,\n\nA short write-up on a two minute look at a review, since we spoke at the booth. No reply needed.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Felipe",
+       "title": "Scanned at the booth",
+       "when": "Thu 09:15",
+       "at": 57.25,
+       "raw": "Felipe Rocha, Engineering Manager, Orchard Stack, 65 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Felipe",
+       "title": "scan only",
+       "when": "since the booth",
+       "at": 58.25,
+       "raw": "scan only",
+       "cited": true
+      }
+     ],
+     "worth": 0.2
+    },
+    {
+     "id": "dunmore",
+     "company": "Dunmore Tech",
+     "size": "120 people",
+     "verdict": "keep",
+     "deal": 12,
+     "now": 3,
+     "act": 4,
+     "days": 8,
+     "coldBy": "next Tue",
+     "signal": "pricing visit",
+     "curve": "pricing visitors cool in about 10 days",
+     "moved": null,
+     "status": "waiting",
+     "check": "Waiting, not stalled.",
+     "people": [
+      "Grace Liu, Director of Engineering"
+     ],
+     "more": 1,
+     "why": "One pricing visit, then nothing. Wait for a second signal.",
+     "cites": [
+      "visited pricing"
+     ],
+     "draft": {
+      "kind": "Nurture touch",
+      "to": "grace@dunmore.example",
+      "subject": "Grace, pricing questions teams ask first",
+      "body": "Hi Grace,\n\nA short write-up on pricing questions teams ask first, since we spoke at the booth. No reply needed.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Grace",
+       "title": "Scanned at the booth",
+       "when": "Tue 15:40",
+       "at": 15.666666666666666,
+       "raw": "Grace Liu, Director of Engineering, Dunmore Tech, 120 employees"
+      },
+      {
+       "src": "Website",
+       "who": "Grace",
+       "title": "visited pricing",
+       "when": "since the booth",
+       "at": 16.666666666666664,
+       "raw": "visited pricing",
+       "cited": true
+      }
+     ],
+     "worth": 0.1
+    },
+    {
+     "id": "halcyon",
+     "company": "Halcyon Ops",
+     "size": "35 people",
+     "verdict": "keep",
+     "deal": 5,
+     "now": 5,
+     "act": 7,
+     "days": 0,
+     "coldBy": "today",
+     "signal": "scan only",
+     "curve": "scan-only leads cool in about 4 days",
+     "moved": null,
+     "status": "waiting",
+     "check": "Waiting, not stalled.",
+     "people": [
+      "Rosa Diaz, Founder"
+     ],
+     "more": 1,
+     "why": "Small team, scan only. Close to the self-serve line.",
+     "cites": [
+      "scan only"
+     ],
+     "draft": {
+      "kind": "Nurture touch",
+      "to": "rosa@halcyon.example",
+      "subject": "Rosa, starting a trial on her own",
+      "body": "Hi Rosa,\n\nA short write-up on starting a trial on her own, since we spoke at the booth. No reply needed.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Rosa",
+       "title": "Scanned at the booth",
+       "when": "Thu 13:30",
+       "at": 61.5,
+       "raw": "Rosa Diaz, Founder, Halcyon Ops, 35 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Rosa",
+       "title": "scan only",
+       "when": "since the booth",
+       "at": 62.5,
+       "raw": "scan only",
+       "cited": true
+      }
+     ],
+     "worth": 0.1
+    },
+    {
+     "id": "verge",
+     "company": "Verge Robotics",
+     "size": "250 people",
+     "verdict": "keep",
+     "deal": 10,
+     "now": 3,
+     "act": 4,
+     "days": 0,
+     "coldBy": "today",
+     "signal": "scan only",
+     "curve": "scan-only leads cool in about 4 days",
+     "moved": null,
+     "status": "waiting",
+     "check": "Waiting, not stalled.",
+     "people": [
+      "Kofi Asante, Staff Engineer"
+     ],
+     "more": 1,
+     "why": "Scan only, late on Thursday. A light touch costs little.",
+     "cites": [
+      "scan only"
+     ],
+     "draft": {
+      "kind": "Nurture touch",
+      "to": "kofi@verge.example",
+      "subject": "Kofi, reviews on robotics code",
+      "body": "Hi Kofi,\n\nA short write-up on reviews on robotics code, since we spoke at the booth. No reply needed.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Kofi",
+       "title": "Scanned at the booth",
+       "when": "Thu 16:30",
+       "at": 64.5,
+       "raw": "Kofi Asante, Staff Engineer, Verge Robotics, 250 employees"
+      },
+      {
+       "src": "Booth note",
+       "who": "Kofi",
+       "title": "scan only",
+       "when": "since the booth",
+       "at": 65.5,
+       "raw": "scan only",
+       "cited": true
+      }
+     ],
+     "worth": 0.1
+    }
+   ],
+   "unit": "leads",
+   "since": "since re:Invent",
+   "sources": "badge scan, booth note, email and page view",
+   "past": "at your last 3 events",
+   "days": [
+    "Tue",
+    "Wed",
+    "Thu",
+    "Fri",
+    "Sat",
+    "Sun",
+    "Mon"
+   ],
+   "traceTotal": 142,
+   "extraTraces": [
+    {
+     "id": "x-pike",
+     "company": "State university",
+     "size": "Student",
+     "verdict": "drop",
+     "status": "closed",
+     "people": [
+      "Jordan Pike, Student"
+     ],
+     "check": "Closed by your rule \"students\". 0 students bought at your last 3 events.",
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Jordan",
+       "title": "Scanned at the booth",
+       "when": "Tue 12:00",
+       "at": 12,
+       "raw": "Jordan Pike, Student, State university"
+      },
+      {
+       "src": "Booth note",
+       "who": "Jordan",
+       "title": "Came for the giveaway",
+       "when": "Tue 12:02",
+       "at": 12.033333333333333,
+       "raw": "\"Giveaway only.\"",
+       "cited": true
+      },
+      {
+       "src": "Rule",
+       "who": "funnel",
+       "title": "Dropped by your rule \"students\"",
+       "when": "Tue 12:03",
+       "at": 12.05,
+       "raw": "Rule: title contains Student. Verdict Drop. No email sent."
+      }
+     ]
+    },
+    {
+     "id": "x-codeward",
+     "company": "Codeward",
+     "size": "Competitor",
+     "verdict": "drop",
+     "status": "closed",
+     "people": [
+      "Sam Ortega, Software Engineer"
+     ],
+     "check": "Closed by your rule \"competitors\".",
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Sam",
+       "title": "Scanned at the booth",
+       "when": "Wed 10:15",
+       "at": 34.25,
+       "raw": "Sam Ortega, Software Engineer, Codeward"
+      },
+      {
+       "src": "Booth note",
+       "who": "Sam",
+       "title": "Asked about models and price",
+       "when": "Wed 10:20",
+       "at": 34.333333333333336,
+       "raw": "\"Asked which models we use and our per seat price.\"",
+       "cited": true
+      },
+      {
+       "src": "Rule",
+       "who": "funnel",
+       "title": "Dropped by your rule \"competitors\"",
+       "when": "Wed 10:21",
+       "at": 34.35,
+       "raw": "Rule: company is on your competitor list. Verdict Drop."
+      }
+     ]
+    },
+    {
+     "id": "x-pixelfold",
+     "company": "Pixelfold Studio",
+     "size": "3 people",
+     "verdict": "drop",
+     "status": "closed",
+     "people": [
+      "Kai Watanabe, Founder"
+     ],
+     "check": "Moved to Self-serve trials by your rule \"under 10 people\".",
+     "steps": [
+      {
+       "src": "Badge scan",
+       "who": "Kai",
+       "title": "Scanned at the booth",
+       "when": "Thu 14:30",
+       "at": 62.5,
+       "raw": "Kai Watanabe, Founder, Pixelfold Studio, 3 employees"
+      },
+      {
+       "src": "Rule",
+       "who": "funnel",
+       "title": "Moved to Self-serve trials",
+       "when": "Thu 14:31",
+       "at": 62.516666666666666,
+       "raw": "Rule: under 10 people. Sent the self-serve welcome email instead of a sales touch."
+      }
+     ]
+    }
+   ],
+   "leaks": [
+    {
+     "id": "l-link",
+     "name": "Booth demo, follow-up had no meeting link",
+     "cause": "They watched a demo, opened the follow-up, and had nothing to click.",
+     "leads": 14,
+     "accounts": 9,
+     "money": 412,
+     "series": [
+      0,
+      6,
+      11,
+      14,
+      14,
+      14,
+      14
+     ],
+     "members": [
+      "corvid",
+      "northgate"
+     ],
+     "fix": {
+      "kind": "none",
+      "text": "No fix tested yet. Suggested: put your meeting link in every demo follow-up."
+     }
+    },
+    {
+     "id": "l-repo",
+     "name": "Trial started, no repo connected",
+     "cause": "They signed up but never connected a repo, so no review ever ran.",
+     "leads": 11,
+     "accounts": 7,
+     "money": 286,
+     "series": [
+      0,
+      0,
+      0,
+      5,
+      9,
+      11,
+      11
+     ],
+     "members": [
+      "tidewater"
+     ],
+     "fix": {
+      "kind": "test",
+      "text": "Being tested: repo-connect guide in the day-0 trial email."
+     }
+    },
+    {
+     "id": "l-late",
+     "name": "Follow-up sent more than 48 hours after the scan",
+     "cause": "The first email landed after the booth chat had cooled.",
+     "leads": 9,
+     "accounts": 8,
+     "money": 198,
+     "series": [
+      0,
+      0,
+      0,
+      3,
+      6,
+      8,
+      9
+     ],
+     "members": [
+      "quarry",
+      "lanternfish"
+     ],
+     "fix": {
+      "kind": "replay",
+      "text": "Replay ready: follow up within 24 hours of the scan."
+     },
+     "disagree": "Lanternfish read pricing after the late email, so it may not belong here. Review before you trust this group."
+    }
+   ],
+   "leakCheck": "Groups held 91%: 31 of 34 groups named at your last 3 events held up when you reviewed their members.",
+   "running": {
+    "id": "e-guide",
+    "name": "Repo-connect guide in the day-0 trial email",
+    "leak": "Trial started, no repo connected",
+    "scope": "Runs on every new trial from re:Invent and Self-serve trials. 20% get the guide; copy needs a live split because a replay cannot predict how people read it.",
+    "metric": "connected a repo",
+    "arms": [
+     {
+      "name": "With the guide",
+      "n": 18,
+      "k": 9
+     },
+     {
+      "name": "Without",
+      "n": 71,
+      "k": 22
+     }
+    ],
+    "predicted": 15,
+    "call": "Calls itself at 40 trials with the guide, about 6 more days. Stops on its own if the guide falls 10 pts behind."
+   },
+   "replay": {
+    "id": "e-24h",
+    "name": "Follow up within 24 hours of the scan",
+    "leak": "Follow-up sent more than 48 hours after the scan",
+    "scope": "Replayed on the 125 leads from your last 3 events. Timing rules replay exactly: the same leads, the same emails, sent earlier.",
+    "metrics": [
+     [
+      "Meetings",
+      "12",
+      "16",
+      "+4, 6 gained and 2 lost"
+     ],
+     [
+      "Replies",
+      "29",
+      "34",
+      "+5"
+     ],
+     [
+      "Meeting rate",
+      "9.6%",
+      "12.8%",
+      "+3.2 pts, the prediction to check"
+     ]
+    ],
+    "flips": [
+     [
+      "Ivory Tower Software",
+      "KubeCon",
+      "win",
+      "Asked for a call at the booth. The 24 hour email reaches him while the call request is fresh."
+     ],
+     [
+      "Ashgrove Retail",
+      "Platform Summit",
+      "win",
+      "Wanted a trial for 30 engineers. Same-day email lands before they picked another tool in week 3."
+     ],
+     [
+      "Driftwood Media",
+      "KubeCon",
+      "win",
+      "Liked the demo. Booked in the replay, no reply in what happened."
+     ],
+     [
+      "Quillfeather",
+      "DevTools Day",
+      "win",
+      "Opened the next-day email within an hour in past patterns for this title."
+     ],
+     [
+      "Rookery Logistics",
+      "DevTools Day",
+      "win",
+      "Teammate scanned the same day. Both get the email while they are still talking about it."
+     ],
+     [
+      "Saltmarsh AI",
+      "Platform Summit",
+      "win",
+      "Pricing visit on day 2 now has an email to answer."
+     ],
+     [
+      "Kestrel Cloud",
+      "KubeCon",
+      "loss",
+      "Booked in what happened. The 24 hour email goes out before the booth note was written, without the context he replied to."
+     ],
+     [
+      "Oakline",
+      "DevTools Day",
+      "loss",
+      "Booked in what happened. Same reason: the note was logged on day 2."
+     ]
+    ],
+    "predicted": "+3.2 pts meeting rate"
+   },
+   "done": [
+    [
+     "Security report goes with the first follow-up",
+     "+5 pts replies",
+     "+3 pts",
+     2
+    ],
+    [
+     "Accounts over 1,000 people go to Sean within the hour",
+     "+4 pts meetings",
+     "+5 pts",
+     1
+    ],
+    [
+     "Nurture touch on day 3 instead of day 7",
+     "+1 pt replies",
+     "-2 pts",
+     3
+    ]
+   ],
+   "expCheck": "Predictions off by 2 pts on average: 3 shipped tests, each prediction checked against what happened after it shipped.",
+   "changes": [
+    {
+     "id": "c-day3",
+     "name": "Nurture touch on day 3 instead of day 7",
+     "who": "Talia",
+     "when": "3 weeks ago",
+     "leak": "Keep warm leads going quiet",
+     "why": "Replay said earlier touches would lift replies.",
+     "before": "Keep warm replies 11%",
+     "after": "9%",
+     "pred": "+1 pt",
+     "actual": "-2 pts",
+     "alarm": true
+    },
+    {
+     "id": "c-sec",
+     "name": "Security report goes with the first follow-up",
+     "who": "Talia",
+     "when": "7 weeks ago",
+     "leak": "Security questions stalling demos",
+     "why": "1 in 5 booth notes asked for SOC 2.",
+     "before": "Replies 18%",
+     "after": "21%",
+     "pred": "+5 pts",
+     "actual": "+3 pts"
+    },
+    {
+     "id": "c-sean",
+     "name": "Accounts over 1,000 people go to Sean within the hour",
+     "who": "Sean",
+     "when": "6 weeks ago",
+     "leak": "Large accounts waiting a day",
+     "why": "Big accounts that waited a day booked half as often.",
+     "before": "Meetings 8%",
+     "after": "13%",
+     "pred": "+4 pts",
+     "actual": "+5 pts"
+    },
+    {
+     "id": "c-budget",
+     "name": "\"No budget\" goes to Keep warm for 30 days, not Drop",
+     "who": "Talia",
+     "when": "4 weeks ago",
+     "leak": "The Drop that replied later",
+     "why": "Grayline was dropped for no budget and asked for a trial 5 weeks later.",
+     "before": "1 of 40 Drops replied later",
+     "after": "0 lost since",
+     "pred": "replay: 1 lead flips",
+     "actual": "3 no-budget leads kept warm now"
+    },
+    {
+     "id": "c-small",
+     "name": "Teams under 10 people move to Self-serve trials",
+     "who": "Talia",
+     "when": "9 weeks ago",
+     "leak": "Calls with teams too small to buy",
+     "why": "Sean booked 6 calls with tiny teams; none bought.",
+     "before": "0 of 6 calls bought",
+     "after": "2 of 9 bought on their own",
+     "pred": "replay: 0 deals lost",
+     "actual": "0 deals lost"
+    }
+   ],
+   "changeCheck": "4 of 5 kept their gain. 1 is in alarm and proposes a roll back.",
+   "record": {
+    "lead": "Every verdict, stall, group and prediction is logged with what happened next. Read this to decide how far to trust each view. Scored on your last 3 events.",
+    "rows": [
+     [
+      "Queue",
+      "Push, Keep warm or Drop per lead",
+      "87%",
+      "109 of 125 verdicts",
+      [
+       "84%",
+       "87%",
+       "89%"
+      ]
+     ],
+     [
+      "Traces",
+      "the step where a lead stalled",
+      "79%",
+      "38 of 48 stalls",
+      [
+       "75%",
+       "79%",
+       "83%"
+      ]
+     ],
+     [
+      "Leaks",
+      "which leads share a cause",
+      "91%",
+      "31 of 34 groups",
+      [
+       "90%",
+       "91%",
+       "92%"
+      ]
+     ],
+     [
+      "Experiments",
+      "the effect of a fix",
+      "off by 2 pts",
+      "3 shipped tests",
+      [
+       "off by 2",
+       "off by 1",
+       "off by 3"
+      ]
+     ],
+     [
+      "Changes",
+      "keep or roll back",
+      "4 of 5",
+      "kept their gain",
+      [
+       "1 of 1",
+       "2 of 2",
+       "1 of 2"
+      ]
+     ]
+    ],
+    "periods": [
+     "Platform Summit",
+     "DevTools Day",
+     "KubeCon"
+    ],
+    "cal": [
+     [
+      5,
+      40,
+      2
+     ],
+     [
+      15,
+      38,
+      6
+     ],
+     [
+      30,
+      26,
+      7
+     ],
+     [
+      60,
+      21,
+      14
+     ]
+    ],
+    "calNote": "125 leads, 29 replied. Each row groups the leads by the odds the Queue gave them.",
+    "missLead": "16 misses out of 125: 9 Push that never replied, 6 Keep warm that came back ready to buy, 1 Drop that replied later.",
+    "misses": [
+     [
+      "Ashgrove Retail",
+      "Nadia Petrov, Director of Engineering",
+      "push",
+      "ps",
+      "Wants a trial for 30 engineers.",
+      "No reply to 2 emails. Bought another tool in week 3."
+     ],
+     [
+      "Emberly",
+      "Rohan Mehta, Staff Engineer",
+      "push",
+      "ps",
+      "Opened pricing twice.",
+      "No reply. He was not the buyer."
+     ],
+     [
+      "Harlow Pay",
+      "Mei Lin, VP Engineering",
+      "push",
+      "ps",
+      "Budget this quarter.",
+      "No reply. Budget moved to hiring."
+     ],
+     [
+      "Larkspur Health",
+      "Grace Mwangi, Platform Lead",
+      "keep",
+      "ps",
+      "Maybe next year.",
+      "Came back in week 2 ready to buy. Should have been Push."
+     ],
+     [
+      "Nettle Robotics",
+      "Hana Sato, Engineering Manager",
+      "keep",
+      "ps",
+      "Interested, no timeline.",
+      "Asked for pricing on her own in week 1."
+     ],
+     [
+      "Marrow Finance",
+      "Diego Alvarez, VP Engineering",
+      "keep",
+      "ps",
+      "Wants to see a case study.",
+      "Booked a call on his own 10 days later."
+     ],
+     [
+      "Bellwether Insurance",
+      "Colm Byrne, Engineering Manager",
+      "push",
+      "dd",
+      "Asked for pricing.",
+      "No reply. A reorg froze tool spending."
+     ],
+     [
+      "Foxglove Data",
+      "Ingrid Solberg, Engineering Manager",
+      "push",
+      "dd",
+      "Wants it on Bitbucket.",
+      "No reply. They are on Bitbucket only."
+     ],
+     [
+      "Juniper Apps",
+      "Sara Novak, Engineering Manager",
+      "keep",
+      "dd",
+      "Budget next year.",
+      "Replied in week 2 ready to buy."
+     ],
+     [
+      "Oakline",
+      "Peter Walsh, Director of Engineering",
+      "keep",
+      "dd",
+      "Will check with the team.",
+      "Booked a call on his own in week 1."
+     ],
+     [
+      "Cinder Labs",
+      "Yusuf Demir, VP Engineering",
+      "push",
+      "kc",
+      "Demo, asked about self-hosting.",
+      "No reply. Needed self-hosting, which is not offered."
+     ],
+     [
+      "Driftwood Media",
+      "Elif Sahin, Platform Lead",
+      "push",
+      "kc",
+      "Liked the demo.",
+      "No reply to 2 emails."
+     ],
+     [
+      "Gannet Systems",
+      "Tariq Haddad, Director of Engineering",
+      "push",
+      "kc",
+      "Booked a call.",
+      "Cancelled the call, then no reply."
+     ],
+     [
+      "Ivory Tower Software",
+      "Bruno Costa, Head of Platform",
+      "push",
+      "kc",
+      "Asked for a call.",
+      "No reply. First email went out on day 3."
+     ],
+     [
+      "Kestrel Cloud",
+      "Arjun Rao, Staff Engineer",
+      "keep",
+      "kc",
+      "Exploring options.",
+      "Booked a call on his own in week 1."
+     ],
+     [
+      "Grayline Systems",
+      "Rafael Duarte, Director of Engineering",
+      "drop",
+      "kc",
+      "No budget this year.",
+      "Replied 5 weeks later asking for a trial on two repos."
+     ]
+    ],
+    "events": {
+     "ps": [
+      "Platform Summit",
+      "30 weeks ago"
+     ],
+     "dd": [
+      "DevTools Day",
+      "18 weeks ago"
+     ],
+     "kc": [
+      "KubeCon",
+      "9 weeks ago"
+     ]
+    },
+    "firstSrc": "Badge scan"
+   }
+  },
+  "selfserve": {
+   "held": {
+    "queue": "right 82% of the time",
+    "traces": "stall named right 75%",
+    "leaks": "groups held 88%",
+    "experiments": "predictions off by 1.7 pts",
+    "changes": "3 of 4 kept their gain",
+    "record": "every verdict, scored"
+   },
+   "head": {
+    "h1": "Trials to act on today",
+    "p": "311 trials this quarter. Three need you today, ranked by what acting now is worth before the trial ends.",
+    "score": [
+     [
+      "311",
+      "trials this quarter"
+     ],
+     [
+      "41",
+      "converted"
+     ],
+     [
+      "3",
+      "to act on today"
+     ],
+     [
+      "2",
+      "leaks open"
+     ]
+    ]
+   },
+   "unit": "trials",
+   "since": "over the last 7 weeks",
+   "sources": "trial event, support chat and email",
+   "past": "over the last two months of trials",
+   "days": [
+    "W1",
+    "W2",
+    "W3",
+    "W4",
+    "W5",
+    "W6",
+    "W7"
+   ],
+   "traceTotal": 311,
+   "accounts": [
+    {
+     "id": "halyard",
+     "company": "Halyard Robotics",
+     "size": "240 people",
+     "verdict": "push",
+     "deal": 36,
+     "now": 20,
+     "act": 45,
+     "days": 2,
+     "coldBy": "Wed",
+     "curve": "the trial ends Wednesday",
+     "moved": null,
+     "status": "moving",
+     "check": "Moving: 4 of 6 seats ran reviews this week. No stall named.",
+     "people": [
+      "Odile Ferrand, Engineering Manager"
+     ],
+     "why": "Trial ends Wednesday. Four of six seats ran reviews this week and Odile asked about single sign-on twice.",
+     "cites": [
+      "4 of 6 seats active",
+      "asked about SSO 2x"
+     ],
+     "draft": {
+      "kind": "Follow-up email with meeting link",
+      "to": "odile@halyard.example",
+      "subject": "Single sign-on before your trial ends",
+      "body": "Hi Odile,\n\nSingle sign-on is on the team plan, and I can extend your trial a week while you set it up.\n\nWant 15 minutes to turn it on together? [meeting link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Product",
+       "who": "Odile",
+       "title": "Started a trial",
+       "when": "12 days ago",
+       "at": 0,
+       "raw": "Workspace \"halyard\" created, 6 seats invited"
+      },
+      {
+       "src": "Product",
+       "who": "Odile",
+       "title": "First review ran",
+       "when": "11 days ago",
+       "at": 26,
+       "raw": "Repo halyard/motion-control connected. 14 comments on PR #882",
+       "cited": true
+      },
+      {
+       "src": "Support chat",
+       "who": "Odile",
+       "title": "Asked about single sign-on",
+       "when": "4 days ago",
+       "at": 196,
+       "raw": "\"Do you support Okta SSO? Security will ask.\"",
+       "cited": true
+      },
+      {
+       "src": "Product",
+       "who": "Odile",
+       "title": "4 of 6 seats active this week",
+       "when": "Today",
+       "at": 288,
+       "raw": "Reviews this week: 61. Active seats: 4 of 6",
+       "cited": true
+      }
+     ],
+     "worth": 9
+    },
+    {
+     "id": "pinecrest",
+     "company": "Pinecrest Bank Tech",
+     "size": "1,100 people",
+     "verdict": "keep",
+     "deal": 120,
+     "now": 6,
+     "act": 9,
+     "days": 9,
+     "coldBy": "in 9 days",
+     "curve": "security reviews take about 3 weeks",
+     "moved": null,
+     "status": "waiting",
+     "check": "Waiting on their security review, not stalled.",
+     "people": [
+      "Victor Almeida, Platform Lead"
+     ],
+     "why": "Their security review started Friday and nothing moves until it ends. Send the answers, not a sales call.",
+     "cites": [
+      "security review open",
+      "2 seats active"
+     ],
+     "draft": {
+      "kind": "Nurture touch",
+      "to": "victor@pinecrest.example",
+      "subject": "Security answers, ready for your review",
+      "body": "Hi Victor,\n\nHere are the answers your security team usually asks for, plus the SOC 2 report. No call needed unless they want one.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Product",
+       "who": "Victor",
+       "title": "Started a trial",
+       "when": "9 days ago",
+       "at": 0,
+       "raw": "Workspace \"pinecrest-platform\" created, 2 seats"
+      },
+      {
+       "src": "Product",
+       "who": "Victor",
+       "title": "First review ran",
+       "when": "8 days ago",
+       "at": 20,
+       "raw": "Repo connected. 6 comments on the first PR"
+      },
+      {
+       "src": "Gmail",
+       "who": "Victor",
+       "title": "Security review started",
+       "when": "3 days ago",
+       "at": 150,
+       "raw": "\"Our security team needs to review before we add more seats.\"",
+       "cited": true
+      }
+     ],
+     "worth": 3.6
+    },
+    {
+     "id": "mothwren",
+     "company": "Moth & Wren",
+     "size": "3 people",
+     "verdict": "drop",
+     "deal": 6,
+     "now": 2,
+     "act": 4,
+     "days": 1,
+     "coldBy": "tomorrow",
+     "curve": "free plan, no sales touch",
+     "moved": null,
+     "status": "closed",
+     "check": "Closed: under 10 people, kept on self-serve emails.",
+     "people": [
+      "Ama Owusu, Founder"
+     ],
+     "why": "Three-person studio on the free plan. Not your buyer; self-serve emails cover them.",
+     "cites": [
+      "3 people",
+      "free plan"
+     ],
+     "draft": {
+      "kind": "Disqualify note",
+      "to": "HubSpot",
+      "subject": "Not a fit: under 10 people",
+      "body": "Note for HubSpot:\n\nThree-person studio on the free plan. Keep on self-serve emails. No sales touch."
+     },
+     "steps": [
+      {
+       "src": "Product",
+       "who": "Ama",
+       "title": "Started a trial",
+       "when": "6 days ago",
+       "at": 0,
+       "raw": "Workspace \"mothwren\" created, 1 seat"
+      },
+      {
+       "src": "Rule",
+       "who": "funnel",
+       "title": "Under 10 people",
+       "when": "6 days ago",
+       "at": 0.1,
+       "raw": "Rule: under 10 people. Self-serve emails only.",
+       "cited": true
+      }
+     ],
+     "worth": 0.1
+    }
+   ],
+   "extraTraces": [
+    {
+     "id": "ostrander",
+     "company": "Ostrander Freight",
+     "size": "700 people",
+     "verdict": "push",
+     "status": "stalled",
+     "people": [
+      "Lucia Ferraro, Engineering Manager"
+     ],
+     "stallWhy": "Trial started 5 days ago and no repo is connected. Her teammates were invited but have nothing to look at.",
+     "check": "Same stall as 63 other trials this quarter. Fixing it moved 21 of 64 to a first review.",
+     "steps": [
+      {
+       "src": "Product",
+       "who": "Lucia",
+       "title": "Started a trial",
+       "when": "5 days ago",
+       "at": 0,
+       "raw": "Workspace \"ostrander-eng\" created, 5 seats invited"
+      },
+      {
+       "src": "Gmail",
+       "who": "Lucia",
+       "title": "Day-0 trial email opened",
+       "when": "5 days ago",
+       "at": 1,
+       "raw": "Opened. \"Connect a repo\" link not clicked."
+      },
+      {
+       "src": "Product",
+       "who": "Lucia",
+       "title": "No repo connected after 5 days",
+       "when": "Today",
+       "at": 120,
+       "raw": "Repos connected: 0. Reviews run: 0",
+       "cited": true,
+       "stall": true
+      }
+     ]
+    },
+    {
+     "id": "kelpie",
+     "company": "Kelpie Games",
+     "size": "150 people",
+     "verdict": "keep",
+     "status": "stalled",
+     "people": [
+      "Noor Haidari, Lead Engineer"
+     ],
+     "stallWhy": "She invited 4 teammates and none joined, so the trial is a team of one.",
+     "check": "Named for 23 trials this quarter. A reminder from the inviter moved 9 of 23.",
+     "steps": [
+      {
+       "src": "Product",
+       "who": "Noor",
+       "title": "Started a trial",
+       "when": "8 days ago",
+       "at": 0,
+       "raw": "Workspace \"kelpie\" created"
+      },
+      {
+       "src": "Product",
+       "who": "Noor",
+       "title": "Invited 4 teammates",
+       "when": "8 days ago",
+       "at": 2,
+       "raw": "Invites sent to 4 addresses at kelpiegames.example"
+      },
+      {
+       "src": "Product",
+       "who": "Noor",
+       "title": "No teammate joined",
+       "when": "Today",
+       "at": 192,
+       "raw": "Invites accepted: 0 of 4",
+       "cited": true,
+       "stall": true
+      }
+     ]
+    }
+   ],
+   "leaks": [
+    {
+     "id": "s-repo",
+     "name": "Trial started, no repo connected",
+     "cause": "Same cause as the re:Invent leak: no repo, so no review ever runs.",
+     "leads": 64,
+     "accounts": 64,
+     "money": 486,
+     "series": [
+      6,
+      9,
+      8,
+      11,
+      10,
+      9,
+      11
+     ],
+     "members": [
+      "ostrander"
+     ],
+     "fix": {
+      "kind": "test",
+      "text": "Being tested: repo-connect guide in the day-0 trial email."
+     }
+    },
+    {
+     "id": "s-invite",
+     "name": "Invite sent, teammate never joined",
+     "cause": "One person tries it alone and the team never sees a review.",
+     "leads": 23,
+     "accounts": 23,
+     "money": 214,
+     "series": [
+      2,
+      3,
+      4,
+      3,
+      4,
+      3,
+      4
+     ],
+     "members": [
+      "kelpie"
+     ],
+     "fix": {
+      "kind": "none",
+      "text": "No fix tested yet. Suggested: a reminder from the inviter on day 2."
+     }
+    }
+   ],
+   "leakCheck": "Groups held 88%: 7 of 8 groups named last quarter held up when you reviewed their members.",
+   "running": {
+    "id": "e-guide",
+    "name": "Repo-connect guide in the day-0 trial email",
+    "leak": "Trial started, no repo connected",
+    "scope": "Runs on every new trial from re:Invent and Self-serve trials. 20% get the guide; copy needs a live split because a replay cannot predict how people read it.",
+    "metric": "connected a repo",
+    "arms": [
+     {
+      "name": "With the guide",
+      "n": 18,
+      "k": 9
+     },
+     {
+      "name": "Without",
+      "n": 71,
+      "k": 22
+     }
+    ],
+    "predicted": 15,
+    "call": "Calls itself at 40 trials with the guide, about 6 more days. Stops on its own if the guide falls 10 pts behind."
+   },
+   "sharedRunning": "reinvent",
+   "replay": null,
+   "done": [
+    [
+     "Trial length 14 days instead of 7",
+     "+3 pts conversion",
+     "+4 pts",
+     1
+    ],
+    [
+     "Seat invite prompt after the first review",
+     "+5 pts active seats",
+     "+4 pts",
+     1
+    ],
+    [
+     "Price shown in the trial banner",
+     "+1 pt conversion",
+     "-2 pts, rolled back",
+     3
+    ]
+   ],
+   "expCheck": "Predictions off by 1.7 pts on average: 3 shipped tests, off by 1, 1 and 3 pts, each checked against what happened after it shipped.",
+   "changes": [
+    {
+     "id": "s-c1",
+     "name": "Trial length 14 days instead of 7",
+     "who": "Talia",
+     "when": "10 weeks ago",
+     "leak": "Trials ending before the first team review",
+     "why": "Half of the teams ran their first review after day 7.",
+     "before": "Conversion 9%",
+     "after": "13%",
+     "pred": "+3 pts",
+     "actual": "+4 pts"
+    },
+    {
+     "id": "s-c2",
+     "name": "Seat invite prompt after the first review",
+     "who": "Talia",
+     "when": "7 weeks ago",
+     "leak": "Trials staying a team of one",
+     "why": "Trials with 3 or more seats converted 3 times as often.",
+     "before": "Active seats 31%",
+     "after": "35%",
+     "pred": "+5 pts",
+     "actual": "+4 pts"
+    },
+    {
+     "id": "s-c3",
+     "name": "Usage email on day 5",
+     "who": "Sean",
+     "when": "5 weeks ago",
+     "leak": "Quiet trials in week 1",
+     "why": "Showing what the reviews caught brought people back.",
+     "before": "Week 2 logins 40%",
+     "after": "46%",
+     "pred": "no test",
+     "actual": "+6 pts"
+    },
+    {
+     "id": "s-c4",
+     "name": "Price shown in the trial banner",
+     "who": "Sean",
+     "when": "3 weeks ago",
+     "leak": "Surprise at checkout",
+     "why": "People asked about price at checkout.",
+     "before": "Conversion 13%",
+     "after": "11%",
+     "pred": "+1 pt",
+     "actual": "-2 pts",
+     "rolledAlready": true
+    }
+   ],
+   "changeCheck": "3 of 4 kept their gain. The price banner lost 2 pts and was rolled back 3 weeks ago.",
+   "record": {
+    "lead": "Every verdict, stall, group and prediction is logged with what happened next. Scored on the last two months of trials.",
+    "rows": [
+     [
+      "Queue",
+      "Push, Keep warm or Drop per trial",
+      "82%",
+      "41 of 50 verdicts",
+      [
+       "80%",
+       "84%"
+      ]
+     ],
+     [
+      "Traces",
+      "the step where a trial stalled",
+      "75%",
+      "21 of 28 stalls",
+      [
+       "71%",
+       "79%"
+      ]
+     ],
+     [
+      "Leaks",
+      "which trials share a cause",
+      "88%",
+      "7 of 8 groups",
+      [
+       "3 of 4",
+       "4 of 4"
+      ]
+     ],
+     [
+      "Experiments",
+      "the effect of a fix",
+      "off by 1.7 pts",
+      "3 shipped tests",
+      [
+       "off by 1",
+       "off by 3"
+      ]
+     ],
+     [
+      "Changes",
+      "keep or roll back",
+      "3 of 4",
+      "kept their gain",
+      [
+       "2 of 2",
+       "1 of 2"
+      ]
+     ]
+    ],
+    "periods": [
+     "October",
+     "November"
+    ],
+    "cal": [
+     [
+      5,
+      20,
+      1
+     ],
+     [
+      20,
+      18,
+      4
+     ],
+     [
+      50,
+      12,
+      6
+     ]
+    ],
+    "calNote": "50 trials, 11 converted. Each row groups the trials by the odds the Queue gave them.",
+    "missLead": "9 misses out of 50: 5 Push that did not buy, 3 Keep warm that bought on their own, 1 Drop that upgraded.",
+    "misses": [
+     [
+      "Tamarack Labs",
+      "Ivo Brandt, Engineering Manager",
+      "push",
+      "oct",
+      "Active trial, 5 seats.",
+      "Did not buy. Chose to build in house."
+     ],
+     [
+      "Umbra Security",
+      "Leah Cohen, VP Engineering",
+      "push",
+      "oct",
+      "Asked for a quote.",
+      "Did not buy. Procurement freeze."
+     ],
+     [
+      "Vantage Rail",
+      "Omar Siddiqui, Platform Lead",
+      "keep",
+      "oct",
+      "Light usage.",
+      "Bought the team plan on day 13 without a call."
+     ],
+     [
+      "Willowbank",
+      "Freya Olsen, Engineering Manager",
+      "push",
+      "oct",
+      "Reviews every day.",
+      "Did not buy. Champion left the company."
+     ],
+     [
+      "Xylo Audio",
+      "Tom Becker, Founder",
+      "drop",
+      "nov",
+      "Team of 8.",
+      "Upgraded to the team plan in week 3."
+     ],
+     [
+      "Yarrow Health",
+      "Ines Duarte, Staff Engineer",
+      "push",
+      "nov",
+      "Asked about GitLab.",
+      "Did not buy. Needed self-hosted GitLab."
+     ],
+     [
+      "Zephyr Maps",
+      "Kenji Mori, Engineering Manager",
+      "keep",
+      "nov",
+      "One seat active.",
+      "Bought 12 seats on day 10."
+     ],
+     [
+      "Alder Systems",
+      "Ruth Adler, Director of Engineering",
+      "push",
+      "nov",
+      "Trial extended once.",
+      "Did not buy. Budget moved to Q2."
+     ],
+     [
+      "Birch Analytics",
+      "Sami Laine, Lead Engineer",
+      "keep",
+      "nov",
+      "Quiet week 1.",
+      "Bought on day 14 after the usage email."
+     ]
+    ],
+    "events": {
+     "oct": [
+      "October trials",
+      "2 months ago"
+     ],
+     "nov": [
+      "November trials",
+      "1 month ago"
+     ]
+    },
+    "firstSrc": "Trial signup"
+   }
+  },
+  "outbound": {
+   "held": {
+    "queue": "right 78% of the time",
+    "traces": "stall named right 70%",
+    "leaks": "1 of 1 group held",
+    "experiments": "1 running, none scored yet",
+    "changes": "2 of 2 kept their gain",
+    "record": "every verdict, scored"
+   },
+   "head": {
+    "h1": "Prospects to act on today",
+    "p": "96 people emailed this quarter. Two need you today, ranked by what acting now is worth.",
+    "score": [
+     [
+      "96",
+      "emailed"
+     ],
+     [
+      "17",
+      "replied"
+     ],
+     [
+      "5",
+      "meetings"
+     ],
+     [
+      "2",
+      "to act on today"
+     ]
+    ]
+   },
+   "unit": "prospects",
+   "since": "over the last 7 weeks",
+   "sources": "email sent, open, reply and forward",
+   "past": "this quarter",
+   "days": [
+    "W1",
+    "W2",
+    "W3",
+    "W4",
+    "W5",
+    "W6",
+    "W7"
+   ],
+   "traceTotal": 96,
+   "accounts": [
+    {
+     "id": "sablepoint",
+     "company": "Sablepoint",
+     "size": "520 people",
+     "verdict": "push",
+     "deal": 70,
+     "now": 8,
+     "act": 24,
+     "days": 3,
+     "coldBy": "Thu",
+     "curve": "replies cool in about 4 days",
+     "moved": "Moved up: he forwarded your email this morning",
+     "status": "moving",
+     "check": "Moving: replied and forwarded. No stall named.",
+     "people": [
+      "Felix Dorn, Director of Engineering",
+      "Ana Ruiz, Staff Engineer"
+     ],
+     "why": "Replied \"send me more\" to the second email and forwarded it to his staff engineer this morning.",
+     "cites": [
+      "replied: send more",
+      "forwarded internally"
+     ],
+     "draft": {
+      "kind": "Meeting link",
+      "to": "felix.dorn@sablepoint.example",
+      "subject": "Re: review time on your platform team",
+      "body": "Hi Felix,\n\nHappy to. The fastest way to see it is on your own PRs: 20 minutes with you and Ana this week? [meeting link]\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Gmail",
+       "who": "Felix",
+       "title": "First email sent",
+       "when": "9 days ago",
+       "at": 0,
+       "raw": "Subject: review time on your platform team"
+      },
+      {
+       "src": "Gmail",
+       "who": "Felix",
+       "title": "Second email sent",
+       "when": "4 days ago",
+       "at": 120,
+       "raw": "Short bump with one example review"
+      },
+      {
+       "src": "Gmail",
+       "who": "Felix",
+       "title": "Replied \"send me more\"",
+       "when": "Yesterday",
+       "at": 192,
+       "raw": "\"Interesting. Send me more.\"",
+       "cited": true
+      },
+      {
+       "src": "Gmail",
+       "who": "Ana",
+       "title": "Forwarded to his staff engineer",
+       "when": "This morning",
+       "at": 213,
+       "raw": "Ana Ruiz opened the forwarded thread twice",
+       "cited": true
+      }
+     ],
+     "worth": 11.2
+    },
+    {
+     "id": "orrin",
+     "company": "Orrin Health Systems",
+     "size": "2,000 people",
+     "verdict": "keep",
+     "deal": 140,
+     "now": 3,
+     "act": 4,
+     "days": 12,
+     "coldBy": "in 12 days",
+     "curve": "opens without replies cool slowly",
+     "moved": null,
+     "status": "waiting",
+     "check": "Waiting for a trigger, not stalled.",
+     "people": [
+      "Grace Okafor, VP Engineering"
+     ],
+     "why": "Opened all three emails, no reply. A fourth email now reads as spam; wait for a trigger like a platform hire.",
+     "cites": [
+      "opened 3x",
+      "no reply"
+     ],
+     "draft": {
+      "kind": "Nurture touch, sends on a trigger",
+      "to": "grace.okafor@orrin.example",
+      "subject": "When your platform team grows",
+      "body": "Hi Grace,\n\nSaw the platform team is hiring. Teams adding engineers usually feel review time first. Here is how one handled it.\n\nTalia"
+     },
+     "steps": [
+      {
+       "src": "Gmail",
+       "who": "Grace",
+       "title": "Three emails opened",
+       "when": "Last 3 weeks",
+       "at": 0,
+       "raw": "Opened all 3, no link clicks, no reply",
+       "cited": true
+      }
+     ],
+     "worth": 1.4
+    }
+   ],
+   "extraTraces": [
+    {
+     "id": "thistle",
+     "company": "Thistle Data",
+     "size": "380 people",
+     "verdict": "push",
+     "status": "stalled",
+     "people": [
+      "Marta Kowalski, Engineering Manager"
+     ],
+     "stallWhy": "She opened the first email 4 times and nobody followed up for 9 days.",
+     "check": "Named for 17 prospects. A second touch within 3 days moved 6 of 17 to a reply.",
+     "steps": [
+      {
+       "src": "Gmail",
+       "who": "Marta",
+       "title": "First email sent",
+       "when": "12 days ago",
+       "at": 0,
+       "raw": "Subject: two-day reviews at Thistle"
+      },
+      {
+       "src": "Gmail",
+       "who": "Marta",
+       "title": "Opened 4 times",
+       "when": "11 to 9 days ago",
+       "at": 30,
+       "raw": "Opened 4 times over 3 days. No reply.",
+       "cited": true
+      },
+      {
+       "src": "Gmail",
+       "who": "Marta",
+       "title": "No second touch for 9 days",
+       "when": "Today",
+       "at": 288,
+       "raw": "Next email not scheduled",
+       "cited": true,
+       "stall": true
+      }
+     ]
+    }
+   ],
+   "leaks": [
+    {
+     "id": "o-touch",
+     "name": "Opened 3 or more times, no second touch for a week",
+     "cause": "Interest showed up in opens and nobody answered it.",
+     "leads": 17,
+     "accounts": 15,
+     "money": 356,
+     "series": [
+      1,
+      2,
+      2,
+      3,
+      2,
+      3,
+      4
+     ],
+     "members": [
+      "thistle"
+     ],
+     "fix": {
+      "kind": "none",
+      "text": "No fix tested yet. Suggested: a second touch within 3 days of the third open."
+     }
+    }
+   ],
+   "leakCheck": "1 of 1 group held so far. One quarter of data; this figure will move.",
+   "running": {
+    "id": "e-subj",
+    "name": "Subject line names their review backlog",
+    "leak": "Opened 3 or more times, no second touch for a week",
+    "scope": "Started 6 weeks ago. Since then 80 of this quarter's 96 first emails went out: 16 with the new subject (20%), 64 with the current one. 10 of the quarter's 17 replies came from these 80. Copy needs a live split; a replay cannot predict how people read it.",
+    "metric": "replied",
+    "arms": [
+     {
+      "name": "New subject",
+      "n": 16,
+      "k": 3
+     },
+     {
+      "name": "Current subject",
+      "n": 64,
+      "k": 7
+     }
+    ],
+    "predicted": 4,
+    "call": "Calls itself at 30 sends with the new subject, about 5 more weeks at this pace. Stops on its own if it falls 5 pts behind."
+   },
+   "replay": null,
+   "done": [],
+   "expCheck": "1 running, none scored yet. The first prediction is checked 2 weeks after it ships.",
+   "changes": [
+    {
+     "id": "o-c1",
+     "name": "Send from Talia, not the sales alias",
+     "who": "Talia",
+     "when": "8 weeks ago",
+     "leak": "Low replies to the first email",
+     "why": "Founder emails got twice the replies in a small test.",
+     "before": "Replies 9%",
+     "after": "14%",
+     "pred": "+4 pts",
+     "actual": "+5 pts"
+    },
+    {
+     "id": "o-c2",
+     "name": "Drop the third bump",
+     "who": "Sean",
+     "when": "5 weeks ago",
+     "leak": "Unsubscribes after the third email",
+     "why": "The third bump got 1 reply and 6 unsubscribes.",
+     "before": "Unsubscribes 4%",
+     "after": "1%",
+     "pred": "replay: 1 reply lost",
+     "actual": "1 reply lost"
+    }
+   ],
+   "changeCheck": "2 of 2 kept their gain.",
+   "record": {
+    "lead": "Every verdict, stall, group and prediction is logged with what happened next. One quarter of data, so these figures will move.",
+    "rows": [
+     [
+      "Queue",
+      "Push, Keep warm or Drop per prospect",
+      "78%",
+      "14 of 18 verdicts",
+      [
+       "78%"
+      ]
+     ],
+     [
+      "Traces",
+      "the step where a prospect stalled",
+      "70%",
+      "7 of 10 stalls",
+      [
+       "70%"
+      ]
+     ],
+     [
+      "Leaks",
+      "which prospects share a cause",
+      "1 of 1",
+      "groups held",
+      [
+       "1 of 1"
+      ]
+     ],
+     [
+      "Experiments",
+      "the effect of a fix",
+      "none scored",
+      "1 running",
+      [
+       "running"
+      ]
+     ],
+     [
+      "Changes",
+      "keep or roll back",
+      "2 of 2",
+      "kept their gain",
+      [
+       "2 of 2"
+      ]
+     ]
+    ],
+    "periods": [
+     "This quarter"
+    ],
+    "cal": [
+     [
+      10,
+      12,
+      1
+     ],
+     [
+      40,
+      6,
+      2
+     ]
+    ],
+    "calNote": "18 prospects, 3 replied. Each row groups the prospects by the odds the Queue gave them.",
+    "missLead": "4 misses out of 18: 3 Push that never replied, 1 Drop that replied.",
+    "misses": [
+     [
+      "Cobalt Freight",
+      "Jonas Weber, VP Engineering",
+      "push",
+      "q",
+      "Opened 5 times.",
+      "Never replied."
+     ],
+     [
+      "Delta Fern",
+      "Priyanka Nair, Platform Lead",
+      "push",
+      "q",
+      "Clicked the example review.",
+      "Never replied. Left the company."
+     ],
+     [
+      "Eastwind Apps",
+      "Carlos Mendes, Engineering Manager",
+      "push",
+      "q",
+      "Replied \"not now\".",
+      "Never replied again."
+     ],
+     [
+      "Fable & Co",
+      "June Park, CTO",
+      "drop",
+      "q",
+      "Team of 12, agency.",
+      "Replied asking for a demo."
+     ]
+    ],
+    "events": {
+     "q": [
+      "This quarter",
+      "this quarter"
+     ]
+    },
+    "firstSrc": "Cold email"
+   }
+  }
+ },
+ "CURVE": {
+  "booth chat": "booth chats cool in about 6 days",
+  "booth demo": "demo leads cool in about 6 days",
+  "pricing visit": "pricing visitors cool in about 10 days",
+  "scan only": "scan-only leads cool in about 4 days"
+ },
+ "RE_EVENTS": {
+  "ps": [
+   "Platform Summit",
+   "30 weeks ago"
+  ],
+  "dd": [
+   "DevTools Day",
+   "18 weeks ago"
+  ],
+  "kc": [
+   "KubeCon",
+   "9 weeks ago"
+  ]
+ },
+ "header_html": "<section class=\"head\" aria-label=\"This week\">\n    <div class=\"head-main\"><h1>Act on these today, before they go cold</h1>\n      <p><strong style=\"font-weight:500;color:var(--ink-primary)\">29 accounts (71 people) need you.</strong> Showing 1 to 7 of 29<span class=\"long\">, ranked by what acting today is worth: how much your move lifts the odds, times the deal, before they cool</span>. Your rules handled 71 more people.</p></div>\n    <div class=\"score num\" aria-label=\"This week's scoreboard\"><span><b>142</b>scanned</span><span class=\"s-push\"><b>38</b>Push</span><span><b>61</b>Keep warm</span><span><b>43</b>Drop</span><span><b>9</b>converted so far</span><span class=\"s-mine\"><b>0</b>approved by you today</span></div>\n    <div class=\"record\" aria-label=\"How past verdicts held\"><strong>How past verdicts held, last 3 events</strong>\n      <span><b class=\"num\">31</b> Push became 22 replies and 12 meetings</span>\n      <span><b class=\"num\">54</b> Keep warm, 6 came back on their own</span>\n      <span class=\"miss\"><b class=\"num\">40</b> Drop, 1 replied later. <button class=\"link\" type=\"button\" data-act=\"miss\">Open it</button></span>\n    </div></section>",
+ "rules_html": "<details class=\"rules\"><summary><strong>71 people handled by your rules</strong><span>43 Drop: 31 closed (students, competitors) and 12 moved to Self-serve trials (under 10 people). 28 nurture emails scheduled</span><span class=\"link\">Review</span></summary>\n    <div class=\"rules-body\"><div class=\"rule-row \"><div><div class=\"name\" style=\"font-size:13px\">Jordan Pike</div><div class=\"sub\">Student, State university</div></div><div class=\"sub rule-why\">Dropped by your rule &quot;students&quot;</div><div><button class=\"btn btn-quiet\" type=\"button\" data-act=\"unrule\" data-id=\"r1\">Not this one</button></div></div><div class=\"rule-row \"><div><div class=\"name\" style=\"font-size:13px\">Sam Ortega</div><div class=\"sub\">Engineer at Codeward, a competitor</div></div><div class=\"sub rule-why\">Dropped by your rule &quot;competitors&quot;</div><div><button class=\"btn btn-quiet\" type=\"button\" data-act=\"unrule\" data-id=\"r2\">Not this one</button></div></div><div class=\"rule-row \"><div><div class=\"name\" style=\"font-size:13px\">Kai Watanabe</div><div class=\"sub\">Founder, Pixelfold Studio, 3 people</div></div><div class=\"sub rule-why\">Moved to Self-serve trials by your rule &quot;under 10 people&quot;</div><div><button class=\"btn btn-quiet\" type=\"button\" data-act=\"unrule\" data-id=\"r3\">Not this one</button></div></div><div class=\"rules-more\">Showing 3 of 71. Your rules dropped 40 at past events and 1 later replied, so \"no budget\" now goes to Keep warm instead.</div></div></details>",
+ "source_sha256": "1f9bab23806584bce062ef5de38882c384861ba78ffdc30b68512d98d7f7c116"
+}

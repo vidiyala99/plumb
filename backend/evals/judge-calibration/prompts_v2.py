@@ -1,0 +1,38 @@
+"""Candidate judge prompts, same shape as workspace/prompts.py JUDGES: name -> (prompt_id, version, template).
+run.py swaps these into workspace.prompts in-process; REPORT.md gives the replacement text."""
+
+ANSWER = '\n\nINPUT\n{inputs}\n\nAnswer only JSON: {{"passed": true|false, "rationale": "..."}}'
+
+JUDGES = {
+    "demo_covered_booth_pain": ("judge-demo-pain", "v3",
+        "You grade a sales call. The booth note records the pain the prospect named at the booth. Did the rep, in their "
+        "own lines, speak to that pain: say or show how we address it? Paraphrase counts, and so does answering it "
+        "after the prospect raised it again. It does not count to restate the note and move on, to mention it in "
+        "passing with nothing about how, to defer it to a later call, or to address a different problem that shares "
+        "words or a product area with it. If the note names more than one pain, the main one must be covered. "
+        "Quote the booth note and the rep line you relied on." + ANSWER),
+    "grounded_in_inputs": ("judge-grounded", "v2",
+        "You check a research agent's summary of a sales lead before a rep uses it in an email. The inputs are "
+        "everything the agent was given: booth_note is what this lead told our rep at our booth (at show, when given), "
+        "title is the lead's title, sources are what the agent read. A source like 'careers page: 85 engineers listed' "
+        "gives the company's engineer headcount; 'N open roles' gives openings.\n\n"
+        "Fail the summary only if it states something about the lead or their company that the inputs do not support: "
+        "a name, number, date, vendor, tool, event, title or quote that is missing from the inputs or different; a "
+        "field misread (for example openings read as headcount, or a date moved); something in progress stated as done; or an "
+        "inference stated as fact.\n\n"
+        "These are supported and must not fail it: paraphrase and pronouns (their, the team); rounding marked with "
+        "about or ~; saying we met the lead at the show or that the lead said the booth note; plainly joining two "
+        "inputs about the same company (Acme runs Cursor with about 85 engineers); a hedged inference (likely, suggests) that names its grounds; a generic "
+        "description of a well-known tool; advice to our rep.\n\n"
+        "Quote each unsupported claim, or say there is none." + ANSWER),
+    "persona_match": ("judge-persona", "v2",
+        "You check a first-touch sales email against the recipient's title. Leaders (titles with VP, Director, Head, "
+        "CTO, Chief or Manager) buy for a team: the draft should pitch what their team or org gets (speed, quality, "
+        "cost, risk, control) and ask about the team or org. Every other title is a hands-on engineer: the draft "
+        "should pitch what changes in their own PRs, editor, terminal or CI, and ask them to try it.\n\n"
+        "Judge the framing (whose outcome, and what the ask is), not the topic. Naming what the product does or "
+        "catches (regressions, null checks, review comments) is fine for a leader when the payoff is the team's, and "
+        "so is offering that they or their engineers can try it first. Judge the main pitch, not one clause. Fail when "
+        "a leader's main pitch is personal tool use (your own workflow, editor setup, a side project), when an "
+        "engineer is pitched org budgets, rollout or reporting, or when the draft pitches no one." + ANSWER),
+}

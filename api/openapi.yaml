@@ -1,0 +1,1631 @@
+openapi: 3.1.0
+info:
+  title: Plumb API (tracing, evals, monitors, experiments for sales and GTM)
+  version: 1.2.0
+  description: |
+    The one contract the front end is built against. Every number comes from one append-only log
+    (shape B, backend/shape_b/schema.json); views are read models the Worker updates in the same transaction as each append.
+
+    Rules that hold on every endpoint:
+    - Every path is under `/v1/workspaces/{ws}` and needs `Authorization: Bearer <token>` for that workspace (one token
+      per workspace, a Worker secret; self-host: her deployment, her workspace, her token). A missing or wrong token,
+      or a workspace this deployment does not serve, is 401 (the two are not told apart).
+    - Browsers: CORS answers only the origins in the deployment's ALLOWED_ORIGINS, with Authorization allowed.
+    - Lists the UI pages through use `page` (from 1) and `page_size` (default 50, max 100), and return `total` and
+      `total_pages` from the same transaction as the rows, so "1-50 of N" and page numbers always agree. A page past the
+      last returns 200 with an empty `items`. Why not cursors there: the UI shows numbered pages and jumps to page k,
+      which a cursor cannot do; views are small (one workspace's leads). The one cursor is `GET .../log` (`after`):
+      the export reads the whole log in append order and new rows only ever arrive at the end, so a cursor never skips
+      or repeats a row while an offset would. Stats and time series are bounded (fixed stage list; at most 400 days).
+      A trace tree is capped at 1000 spans (`truncated`).
+    - Unknown query parameters, unknown body fields and out-of-range values are 400. A list filter that takes several
+      values takes them repeated or comma-separated (`rating=Hot&rating=Warm`, `outcome=moving,stalled_first_email`).
+    - Errors are RFC 9457 `application/problem+json`.
+    - Writes only append. Storage refuses UPDATE and DELETE on the log (SQLite triggers), and refuses a row older than
+      the newest stored one. A fix is a correction row. Concurrent writes are serialized by an optimistic guard in the
+      same transaction: a loser is re-checked, so a duplicate ends as a no-op, an id or key conflict as 409, never 500.
+    - Rows the server writes (labels, playground runs, evaluator results, alerts) are stamped no earlier than the
+      newest stored row, so the time-order rule never rejects them.
+    - Provider keys (BYOK) travel only in the `X-Provider-Key` header of POST .../playground/runs, or live in the
+      workspace's own secret (JUDGE_KEY_<WS>) for background judges. They are never stored, logged or returned.
+      A base_url is https, on an allowed host (api.anthropic.com, api.openai.com, api.runware.ai, plus `allowed_hosts` in settings),
+      with no credentials, query or fragment; only scheme + host + path is kept.
+    - Grading runs in the Worker: ingest queues the leads with new events (Cloudflare Queues); the consumer runs the
+      code evaluators and LLM judges; a Cron Trigger every 15 minutes runs monitors and results that came due. Results
+      are keyed by (evaluator, version, span), so a retry adds nothing; a new evaluator version backfills and keeps the
+      old version's results. `GET .../meta` shows `grading_backlog`.
+    - Times are UTC, `YYYY-MM-DDTHH:MM:SSZ`. Durations are seconds.
+    - Bring-your-own evals (1.2.0): her context docs and labelled datasets are editable inputs (not log rows); her
+      evaluators are log rows (layer `evaluator` decisions): each approval appends the next version, older versions
+      and their results stay. Built-in evaluator and monitor names are reserved. Custom LLM judges run on the
+      workspace judge (settings.judge, key JUDGE_KEY_<WS>), read her context docs, and default to 500 runs per day.
+    - MCP (1.2.0): `POST .../mcp` is a remote MCP server (Streamable HTTP, JSON responses, no sessions) on the same
+      token; every tool is an internal request to the REST operation it names. See api/MCP.md.
+servers:
+  - url: http://127.0.0.1:8787
+    description: local (wrangler dev + local D1)
+security:
+  - bearer: []
+
+tags:
+  - {name: log, description: "The append-only log (shape B rows)"}
+  - {name: tracing, description: "Projects, traces, spans, stage stats, time series"}
+  - {name: evaluation, description: "Evaluators, their results, monitors and alerts"}
+  - {name: datasets, description: "Datasets, experiments and replay rows"}
+  - {name: playground}
+  - {name: annotation, description: "Annotation queues and labels"}
+  - {name: workspace, description: "Settings (judge provider, allowed hosts, sample rates and caps)"}
+  - {name: connectors, description: "Her own tools feeding the log (HubSpot: OAuth install, backfill, webhooks; api/HUBSPOT.md)"}
+
+paths:
+  /v1/workspaces/{ws}/meta:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [log]
+      summary: Workspace facts (row counts, clock, grading backlog, connect time, honest limits)
+      operationId: getMeta
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Meta"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+
+  /v1/workspaces/{ws}/log:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [log]
+      summary: Read the log in append order (export, self-host backup, the Python engine's input)
+      description: Rows are returned exactly as stored, so their content_hash re-verifies.
+      operationId: readLog
+      parameters:
+        - {name: after, in: query, description: "Cursor: return rows after this position (0 = from the start).", schema: {type: integer, minimum: 0, default: 0}}
+        - {name: page_size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/LogPage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+
+  /v1/workspaces/{ws}/ingest:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    post:
+      tags: [log]
+      summary: Append rows (connectors, the engine's evaluators and monitors, imports)
+      description: |
+        All or nothing. Each row is checked against shape B (schema + cross-row rules: content hash, event id from
+        its natural key, refs point at rows already stored, time order, outcome after and under its decision's
+        pre-registered rule). A row already stored with the same content is a no-op (`duplicates`); the same id with
+        different content is rejected (`no_edit`). Re-sending a batch adds 0 rows.
+      operationId: ingest
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, description: "Optional. The same key and body again returns the first answer (`replayed: true`) and adds nothing; the same key with another body is 409.", schema: {type: string, pattern: "^[A-Za-z0-9._:-]{1,128}$"}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/IngestRequest"}}}
+      responses:
+        "200": {description: Appended (or all duplicates), content: {application/json: {schema: {$ref: "#/components/schemas/IngestResult"}}}}
+        "413": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "415": {$ref: "#/components/responses/Problem"}
+        "422": {description: Rows rejected; nothing appended, content: {application/problem+json: {schema: {$ref: "#/components/schemas/Problem"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+
+  /v1/workspaces/{ws}/projects:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [tracing]
+      summary: Projects (one per funnel or campaign) with totals
+      operationId: listProjects
+      parameters: [{$ref: "#/components/parameters/page"}, {$ref: "#/components/parameters/page_size"}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ProjectPage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/projects/{project}:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [tracing]
+      operationId: getProject
+      parameters: [{name: project, in: path, required: true, schema: {type: string}}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Project"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+
+  /v1/workspaces/{ws}/traces:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [tracing]
+      summary: Traces (one per lead and project), filtered and sorted
+      operationId: listTraces
+      parameters:
+        - $ref: "#/components/parameters/project"
+        - $ref: "#/components/parameters/trace_ids"
+        - $ref: "#/components/parameters/evaluator_failing"
+        - $ref: "#/components/parameters/alert"
+        - $ref: "#/components/parameters/rating"
+        - $ref: "#/components/parameters/unrated"
+        - $ref: "#/components/parameters/outcome"
+        - $ref: "#/components/parameters/stage"
+        - $ref: "#/components/parameters/channel"
+        - $ref: "#/components/parameters/kind"
+        - {$ref: "#/components/parameters/start_after"}
+        - {$ref: "#/components/parameters/start_before"}
+        - $ref: "#/components/parameters/q"
+        - name: sort
+          in: query
+          description: Field, `-` prefix for descending. Ties break on id.
+          schema: {type: string, default: "-start", enum: [start, "-start", end, "-end", cost_usd, "-cost_usd", tokens, "-tokens", span_count, "-span_count", error_count, "-error_count", name, "-name"]}
+        - {$ref: "#/components/parameters/page"}
+        - {$ref: "#/components/parameters/page_size"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/TracePage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+        "400": {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/traces/{trace_id}:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [tracing]
+      summary: One trace as a tree of typed spans, each with its evaluator results and alerts
+      operationId: getTrace
+      parameters: [{name: trace_id, in: path, required: true, schema: {type: string}}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/TraceDetail"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/spans/{span_id}:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [tracing]
+      operationId: getSpan
+      parameters: [{name: span_id, in: path, required: true, schema: {type: string}}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/SpanDetail"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+
+  /v1/workspaces/{ws}/evaluators:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [evaluation]
+      summary: Evaluators with pass rate (overall and per version) and agreement with labels
+      operationId: listEvaluators
+      parameters: [{$ref: "#/components/parameters/page"}, {$ref: "#/components/parameters/page_size"}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/EvaluatorPage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+    post:
+      tags: [evaluation]
+      summary: Approve a spec as the next version of her evaluator (appends a layer "evaluator" decision; backfills)
+      description: |
+        The version is the next one after the latest stored for `name`, computed in the same transaction as the
+        append, so two racing approvals become two versions. The same spec as the latest version is 409 (Unchanged);
+        a built-in evaluator or monitor name is 409. Every lead is queued for grading with the new version in the same
+        transaction; older versions and their results stay. Idempotent on `Idempotency-Key`: the same key and body
+        returns 200 (created false) and appends nothing; the same key with another body is 409. A spec that matches
+        no span (or lead) in the workspace today is 409 (Matches nothing) unless `force` is true.
+      operationId: approveEvaluator
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: "^[A-Za-z0-9._:-]{1,128}$"}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/ApproveRequest"}}}
+      responses:
+        "201": {description: Approved, content: {application/json: {schema: {$ref: "#/components/schemas/ApproveResult"}}}}
+        "200": {description: Replay of an Idempotency-Key, content: {application/json: {schema: {$ref: "#/components/schemas/ApproveResult"}}}}
+        "400": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/evaluators/{name}:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [evaluation]
+      operationId: getEvaluator
+      parameters: [{name: name, in: path, required: true, schema: {type: string}}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Evaluator"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/evaluators/{name}/results:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [evaluation]
+      summary: One evaluator's results (newest first); `passed=false` gives the failing examples
+      operationId: listEvaluatorResults
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: passed, in: query, schema: {type: boolean}}
+        - {name: labelled, in: query, schema: {type: boolean}}
+        - {name: project, in: query, schema: {type: string}}
+        - {$ref: "#/components/parameters/trace_id"}
+        - {$ref: "#/components/parameters/after"}
+        - {$ref: "#/components/parameters/before"}
+        - {$ref: "#/components/parameters/page"}
+        - {$ref: "#/components/parameters/page_size"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/FeedbackPage"}}}}
+        "400": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+
+  /v1/workspaces/{ws}/monitors:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [evaluation]
+      summary: Online monitors and how often each fired
+      operationId: listMonitors
+      parameters: [{$ref: "#/components/parameters/page"}, {$ref: "#/components/parameters/page_size"}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/MonitorPage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/alerts:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [evaluation]
+      summary: Fired alerts, newest first
+      operationId: listAlerts
+      parameters:
+        - {name: monitor, in: query, schema: {type: string}}
+        - {name: project, in: query, schema: {type: string}}
+        - {$ref: "#/components/parameters/trace_id"}
+        - {$ref: "#/components/parameters/after"}
+        - {$ref: "#/components/parameters/before"}
+        - {$ref: "#/components/parameters/page"}
+        - {$ref: "#/components/parameters/page_size"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/AlertPage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+
+  /v1/workspaces/{ws}/datasets:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [datasets]
+      operationId: listDatasets
+      parameters: [{$ref: "#/components/parameters/page"}, {$ref: "#/components/parameters/page_size"}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/DatasetPage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/datasets/{name}/examples:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [datasets]
+      summary: Examples (past leads with known outcomes under the owner's windows)
+      operationId: listExamples
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {$ref: "#/components/parameters/page"}
+        - {$ref: "#/components/parameters/page_size"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ExamplePage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/experiments:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [datasets]
+      operationId: listExperiments
+      parameters: [{$ref: "#/components/parameters/page"}, {$ref: "#/components/parameters/page_size"}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ExperimentPage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/experiments/{id}:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [datasets]
+      summary: One experiment (replay of a rule over a dataset) with its summary
+      operationId: getExperiment
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Experiment"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/experiments/{id}/rows:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [datasets]
+      summary: Baseline vs candidate per lead; `flip` filters to the leads whose result changes
+      operationId: listExperimentRows
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: flip, in: query, description: "win, loss, any (win or loss), none (no change)", schema: {type: string, enum: [win, loss, any, none]}}
+        - {$ref: "#/components/parameters/page"}
+        - {$ref: "#/components/parameters/page_size"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ExperimentRowPage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+
+  /v1/workspaces/{ws}/playground/runs:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [playground]
+      summary: Playground runs, newest first
+      operationId: listPlaygroundRuns
+      parameters: [{$ref: "#/components/parameters/page"}, {$ref: "#/components/parameters/page_size"}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/PlaygroundRunPage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+    post:
+      tags: [playground]
+      summary: Re-run the follow-up prompt on one lead with a provider she picks (BYOK)
+      description: |
+        The body names provider, model and base_url only. The key goes in `X-Provider-Key` and is used for this one
+        call: never stored, logged or echoed. The run (ok or error) is appended as an `llm` event of source
+        `playground`, the same shape as her AI SDR's own LLM log. `stub` runs the deterministic stand-in, no key.
+      operationId: createPlaygroundRun
+      parameters:
+        - {name: X-Provider-Key, in: header, required: false, description: Required unless provider is stub., schema: {type: string}}
+        - {name: Idempotency-Key, in: header, required: false, description: "Optional. The same key and body returns the first run (200, created false) and calls no provider; another body is 409. Without a key every request is a new run with a random id.", schema: {type: string, pattern: "^[A-Za-z0-9._:-]{1,128}$"}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/PlaygroundRunRequest"}}}
+      responses:
+        "201": {description: Run appended, content: {application/json: {schema: {$ref: "#/components/schemas/PlaygroundRunResult"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+        "200": {description: Replay of an Idempotency-Key (no new run), content: {application/json: {schema: {$ref: "#/components/schemas/PlaygroundRunResult"}}}}
+        "400": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+
+  /v1/workspaces/{ws}/annotation-queues:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [annotation]
+      operationId: listAnnotationQueues
+      parameters: [{$ref: "#/components/parameters/page"}, {$ref: "#/components/parameters/page_size"}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/AnnotationQueuePage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/annotation-queues/{name}/items:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [annotation]
+      summary: Evaluator results waiting for (or given) a right/wrong label, oldest first
+      operationId: listQueueItems
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string, enum: [pending, labelled]}}
+        - {$ref: "#/components/parameters/page"}
+        - {$ref: "#/components/parameters/page_size"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/FeedbackPage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/feedback/{feedback_id}/label:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    post:
+      tags: [annotation]
+      summary: Mark one evaluator result right or wrong (appends a `review` outcome row)
+      description: |
+        Idempotent on `Idempotency-Key`: the same key and body again returns 200 and adds nothing; the same key with
+        a different body is 409. A later label (new key) on the same result supersedes the earlier one in the views;
+        both stay in the log.
+      operationId: labelFeedback
+      parameters:
+        - {name: feedback_id, in: path, required: true, schema: {type: string}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: "^[A-Za-z0-9._:-]{1,128}$"}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/LabelRequest"}}}
+      responses:
+        "201": {description: Label appended, content: {application/json: {schema: {$ref: "#/components/schemas/LabelResult"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+        "200": {description: Replay of a stored label, content: {application/json: {schema: {$ref: "#/components/schemas/LabelResult"}}}}
+        "400": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+
+  /v1/workspaces/{ws}/stats/stage-legs:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [tracing]
+      summary: Time per stage leg, time to reach each stage, and time waiting now (nearest-rank quantiles, seconds)
+      description: |
+        Over the traces the same filters as GET .../traces select. Stages: entered, email, reply, meeting, deal; each
+        later stage is the first matching event at or after the previous stage (backend/workspace/outcomes.py). A leg
+        is from one reached stage to the next reached one (a skipped stage gives a leg like email -> meeting).
+        `reached`: seconds from entering to reaching the stage. `waiting`: seconds at the current stage, as of `as_of`.
+        Quantiles are nearest-rank (the value at rank ceil(p * n)), the same as the UI's quant().
+      operationId: getStageLegs
+      parameters:
+        - $ref: "#/components/parameters/project"
+        - $ref: "#/components/parameters/trace_ids"
+        - $ref: "#/components/parameters/rating"
+        - $ref: "#/components/parameters/unrated"
+        - $ref: "#/components/parameters/outcome"
+        - $ref: "#/components/parameters/stage"
+        - $ref: "#/components/parameters/channel"
+        - $ref: "#/components/parameters/kind"
+        - $ref: "#/components/parameters/evaluator_failing"
+        - $ref: "#/components/parameters/alert"
+        - $ref: "#/components/parameters/start_after"
+        - $ref: "#/components/parameters/start_before"
+        - $ref: "#/components/parameters/q"
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/StageLegs"}}}}
+        "400": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+
+  /v1/workspaces/{ws}/timeseries:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [tracing]
+      summary: Counts per day (monitor fires, traces started) or evaluator pass rate per day, optionally grouped
+      description: |
+        `group_by` that applies: monitor_fires by `monitor`, evaluator_pass_rate by `evaluator_version`, traces_started
+        by `rating` (null = no rating); all three by `channel` (the source of the row's trace; null = unknown). Days are dense from `after` (else the first day with data) to `before` (else the
+        last); at most 400. Each point: `n` (count, or results run), `k` (results passed; null for counts), `value`
+        (n, or k / n rounded to 3 places; null when n = 0).
+      operationId: getTimeseries
+      parameters:
+        - {name: metric, in: query, required: true, schema: {enum: [monitor_fires, evaluator_pass_rate, traces_started]}}
+        - {name: interval, in: query, schema: {enum: [day], default: day}}
+        - {name: group_by, in: query, schema: {enum: [monitor, evaluator_version, rating, channel]}}
+        - $ref: "#/components/parameters/project"
+        - {$ref: "#/components/parameters/after"}
+        - {$ref: "#/components/parameters/before"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Timeseries"}}}}
+        "400": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+
+  /v1/workspaces/{ws}/settings:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [workspace]
+      operationId: getSettings
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Settings"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+    put:
+      tags: [workspace]
+      summary: Replace the workspace settings (never a key)
+      description: |
+        `evaluators` may list only some evaluators; the rest keep the defaults (sample_rate 1; daily_cap none for code
+        checks, 500 per day for LLM judges). Sampling is per span and stable (a hash of workspace, evaluator, span), so a
+        span sampled out stays out; a span over the day's cap is graded the next day. `judge: null` = LLM judges do not
+        run. `grading: off` = ingest queues nothing (for imports of an engine's already-graded log).
+      operationId: putSettings
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/Settings"}}}
+      responses:
+        "200": {description: Stored, content: {application/json: {schema: {$ref: "#/components/schemas/Settings"}}}}
+        "400": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+
+  /v1/workspaces/{ws}/context-docs:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [evaluation]
+      summary: Her context documents (ICP, pricing, messaging) that LLM judges and the drafter read
+      operationId: getContextDocs
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ContextDocs"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+    put:
+      tags: [evaluation]
+      summary: Replace her context documents (at most 20; 20,000 characters each; 100,000 in all)
+      operationId: putContextDocs
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/ContextDocsRequest"}}}
+      responses:
+        "200": {description: Stored, content: {application/json: {schema: {$ref: "#/components/schemas/ContextDocs"}}}}
+        "400": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/eval-datasets:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [evaluation]
+      summary: Her labelled datasets (use cases marked pass or fail)
+      operationId: listEvalDatasets
+      parameters: [{$ref: "#/components/parameters/page"}, {$ref: "#/components/parameters/page_size"}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/EvalDatasetSummaryPage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/eval-datasets/{name}:
+    parameters: [{$ref: "#/components/parameters/ws"}, {name: name, in: path, required: true, schema: {type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"}}]
+    get:
+      tags: [evaluation]
+      operationId: getEvalDataset
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/EvalDataset"}}}}
+        "404": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+    put:
+      tags: [evaluation]
+      summary: Create or replace a labelled dataset; every span_id must be a span in this workspace (422 otherwise)
+      operationId: putEvalDataset
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/EvalDatasetRequest"}}}
+      responses:
+        "200": {description: Stored, content: {application/json: {schema: {$ref: "#/components/schemas/EvalDataset"}}}}
+        "400": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/evaluators/drafts:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    post:
+      tags: [evaluation]
+      summary: Draft an evaluator spec from a requirement in plain words (stores nothing)
+      description: |
+        With a live workspace judge (settings.judge not stub, JUDGE_KEY_<WS> set) the judge model drafts the spec from
+        the requirement, her context docs and the dataset's labelled examples; otherwise the deterministic stand-in
+        drafts it (quoted phrases become `contains` checks, else an LLM judge of her words). The live drafter is given
+        the workspace's real event kinds, fields and values (read from the log) and the grammar, and its answer is
+        checked against them: one repair round, then 422 (Draft not grounded) listing each kind, field or value the
+        workspace does not have, and each value taken from her documents that her requirement does not ask for. A requirement the grammar cannot express is 422 (Not expressible) with the reason.
+        A live answer that is not a valid spec after the repair round is 502 with the reasons.
+      operationId: draftEvaluator
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/DraftRequest"}}}
+      responses:
+        "200": {description: Drafted, content: {application/json: {schema: {$ref: "#/components/schemas/Draft"}}}}
+        "400": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+        "502": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/evaluators/preview:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    post:
+      tags: [evaluation]
+      summary: Dry-run a spec over past spans, and its agreement with a labelled dataset (appends nothing)
+      description: |
+        Grades, newest first, up to `limit` (default 100, max 500) of the spans the graders would grade (events of the
+        spec's type on a lead, not corrected, matching `where`), with the same code and judge the graders use. `matched`
+        counts them all. LLM judges need settings.judge (stub for a free dry run), else 422.
+      operationId: previewEvaluator
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/PreviewRequest"}}}
+      responses:
+        "200": {description: Preview, content: {application/json: {schema: {$ref: "#/components/schemas/Preview"}}}}
+        "400": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/export/otel:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [log]
+      summary: OTel export to her LangSmith or Langfuse (not built yet; always 501)
+      operationId: exportOtel
+      responses:
+        "501": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/mcp:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    post:
+      tags: [workspace]
+      summary: Remote MCP server (Streamable HTTP) on the workspace token; see api/MCP.md
+      description: |
+        One JSON-RPC request or notification per POST; answers are `application/json`; no sessions; GET is 405.
+        Dual-era: a request whose params._meta carries `io.modelcontextprotocol/protocolVersion` (2026-07-28) is served
+        statelessly and must mirror MCP-Protocol-Version, Mcp-Method and (tools/call) Mcp-Name headers (else 400,
+        -32020); an unsupported version is 400, -32022 with `supported`. Legacy clients (2025-03-26 .. 2025-11-25) use
+        initialize; a notification is 202 with no body. Methods: server/discover, initialize, ping, tools/list,
+        tools/call. A browser Origin outside ALLOWED_ORIGINS is 403. A tool's REST error comes back as `isError: true`
+        with the problem JSON as text.
+      operationId: mcp
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/JsonRpcRequest"}}}
+      responses:
+        "200": {description: JSON-RPC response, content: {application/json: {schema: {$ref: "#/components/schemas/JsonRpcResponse"}}}}
+        "202": {description: Notification accepted (no body)}
+        "400": {description: JSON-RPC error (parse, header mismatch, unsupported version), content: {application/json: {schema: {$ref: "#/components/schemas/JsonRpcResponse"}}}}
+        "403": {description: Origin not allowed, content: {application/json: {schema: {$ref: "#/components/schemas/JsonRpcResponse"}}}}
+        "404": {description: Method not found (modern requests), content: {application/json: {schema: {$ref: "#/components/schemas/JsonRpcResponse"}}}}
+        "401": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+
+  /v1/workspaces/{ws}/connectors/hubspot:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [connectors]
+      summary: Her HubSpot connection (portal, granted scopes, backfill progress, last webhook); see api/HUBSPOT.md
+      operationId: getHubspot
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/HubspotStatus"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/connectors/hubspot/install:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    post:
+      tags: [connectors]
+      summary: Start the OAuth install (the Settings "Connect HubSpot" button); returns the URL to send the browser to
+      description: |
+        Read-only scopes only. The returned `authorize_url` carries a signed `state` (10 minutes). After consent HubSpot
+        sends the browser to GET /oauth/hubspot/callback, which stores the install, starts the backfill and, when
+        `return_to` was given, redirects there with `?hubspot=connected&portal_id=...` (or `?hubspot=error&reason=...`).
+        `return_to` must start with an origin in ALLOWED_ORIGINS. The body is optional. 501 when the Worker has no
+        HubSpot app configured.
+      operationId: installHubspot
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: false, properties: {return_to: {type: [string, "null"], maxLength: 500}}}}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/HubspotInstall"}}}}
+        "400": {$ref: "#/components/responses/Problem"}
+        "501": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/connectors/hubspot/backfill:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    post:
+      tags: [connectors]
+      summary: Read her whole portal again (idempotent; a record already in the log adds nothing)
+      operationId: backfillHubspot
+      responses:
+        "202": {description: Started, content: {application/json: {schema: {type: object, additionalProperties: false, required: [backfill], properties: {backfill: {$ref: "#/components/schemas/HubspotBackfill"}}}}}}
+        "409": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/connectors/hubspot/token:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    post:
+      tags: [connectors]
+      summary: Connect with a HubSpot service key or private app access token (self-hosted; no OAuth app)
+      description: |
+        For a portal that does not install the OAuth app: she makes a service key (Development > Keys > Service keys) or
+        a private app in her own portal with read scopes only, and pastes its token. The Worker asks HubSpot which portal
+        (and, for a private app token, which scopes) it belongs to, refuses a token that can write, stores it sealed,
+        and starts the same backfill. It is never refreshed; if HubSpot refuses it later the connection turns revoked.
+        No webhooks in this mode: run the backfill again to pick up changes.
+      operationId: connectHubspotToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [token], properties: {token: {type: string, minLength: 10, maxLength: 512}}}
+      responses:
+        "200":
+          description: Connected; the backfill started
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [connected, mode, portal_id, scopes, ws, backfill]
+                properties:
+                  connected: {const: true}
+                  mode: {const: token}
+                  portal_id: {type: string, pattern: "^[0-9]+$"}
+                  scopes: {type: array, items: {type: string}}
+                  ws: {type: string}
+                  backfill: {const: started}
+        "400": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+  /oauth/hubspot/callback:
+    get:
+      tags: [connectors]
+      summary: HubSpot's OAuth redirect target (a browser lands here; the signed state, not a bearer token, says which workspace)
+      operationId: hubspotCallback
+      security: []
+      parameters:
+        - {name: state, in: query, required: true, schema: {type: string}}
+        - {name: code, in: query, schema: {type: string}}
+        - {name: error, in: query, schema: {type: string}}
+        - {name: error_description, in: query, schema: {type: string}}
+      responses:
+        "200": {description: Connected (no return_to), content: {application/json: {schema: {type: object, additionalProperties: false, required: [connected, portal_id, ws, backfill], properties: {connected: {const: true}, portal_id: {type: string}, ws: {type: string}, backfill: {const: started}}}}}}
+        "302": {description: "Back to return_to with ?hubspot=connected&portal_id= or ?hubspot=error&reason= (every failure after the state checks out goes back this way when return_to was given; else a problem: 400 HubSpot sent an error, 409 portal on another workspace, 502 token exchange failed)"}
+        "400": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+  /webhooks/hubspot:
+    post:
+      tags: [connectors]
+      summary: HubSpot webhook target (X-HubSpot-Signature-v3, 5-minute window); queues re-reads of the changed records
+      description: |
+        Body: HubSpot's JSON array of events (at most 100). Answers 204 at once; the queue re-reads each record with its
+        history and appends only rows whose source_ref is new, so retries and duplicates add nothing. Events for a
+        portal that is not installed here are ignored (still 204, so HubSpot does not retry for a day).
+      operationId: hubspotWebhook
+      security: []
+      parameters:
+        - {name: X-HubSpot-Signature-v3, in: header, required: true, schema: {type: string}}
+        - {name: X-HubSpot-Request-Timestamp, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: array, items: {type: object}}}}
+      responses:
+        "204": {description: Accepted}
+        "401": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, description: "One token per workspace (Worker secret TOKEN_<WS>). Never logged."}
+  parameters:
+    ws: {name: ws, in: path, required: true, description: Workspace slug, schema: {type: string, pattern: "^[a-z0-9][a-z0-9-]{0,62}$"}}
+    project: {name: project, in: query, schema: {type: string, pattern: "^[a-z0-9-]+$"}}
+    trace_ids: {name: id, in: query, description: "Only these traces (repeated or comma-separated, at most 20).", schema: {type: array, items: {type: string, pattern: "^tr_[0-9a-f]{16}$"}}, explode: true}
+    rating: {name: rating, in: query, description: "Booth rating(s) (Hot, Warm, Cold); several = any of them. OR'ed with `unrated`.", schema: {type: array, items: {type: string, pattern: "^[A-Za-z][A-Za-z -]{0,39}$"}}, explode: true}
+    unrated: {name: unrated, in: query, description: "true: also (or only) traces with no rating. A separate flag, so no rating value can collide with it.", schema: {type: boolean}}
+    outcome: {name: outcome, in: query, description: "Outcome(s), defined once in backend/workspace/outcomes.py and shared with the experiment replay: (deal traces) won, lost, open from the deal's stage; (leads and accounts) meeting_14d, replied_30d, no_first_email, stalled_first_email (emailed, no meeting or reply, 48 h passed), moving (emailed under 48 h ago).", schema: {type: array, items: {enum: [meeting_14d, replied_30d, no_first_email, stalled_first_email, moving, won, lost, open]}}, explode: true}
+    kind: {name: kind, in: query, description: "Trace kind(s): lead (default when absent: the list is exactly as before deal and account traces existed), deal (one HubSpot deal), account (one company). Several = any of them.", schema: {type: array, items: {enum: [lead, deal, account]}}, explode: true}
+    channel: {name: channel, in: query, description: "Channel(s): the HubSpot contact's original traffic source (hs_analytics_source); `unknown` = traces with no source. Several = any of them.", schema: {type: array, items: {enum: [ORGANIC_SEARCH, PAID_SEARCH, EMAIL_MARKETING, SOCIAL_MEDIA, REFERRALS, OTHER_CAMPAIGNS, DIRECT_TRAFFIC, OFFLINE, PAID_SOCIAL, AI_REFERRALS, unknown]}}, explode: true}
+    stage: {name: stage, in: query, description: Current stage(s), schema: {type: array, items: {enum: [entered, email, reply, meeting, deal]}}, explode: true}
+    evaluator_failing: {name: evaluator_failing, in: query, description: "`any`, or an evaluator name: traces with a failed result from it.", schema: {type: string}}
+    alert: {name: alert, in: query, description: "`any`, or a monitor name: traces it fired on.", schema: {type: string}}
+    start_after: {name: start_after, in: query, description: Trace start at or after; after start_before is 400, schema: {type: string, format: date-time}}
+    start_before: {name: start_before, in: query, description: Trace start at or before, schema: {type: string, format: date-time}}
+    after: {name: after, in: query, description: At or after (the row's own time); after `before` is 400, schema: {type: string, format: date-time}}
+    before: {name: before, in: query, description: At or before, schema: {type: string, format: date-time}}
+    trace_id: {name: trace_id, in: query, schema: {type: string, pattern: "^tr_[0-9a-f]{16}$"}}
+    q: {name: q, in: query, description: "Free text over name, person, company, account (case-insensitive substring; % and _ match themselves).", schema: {type: string, maxLength: 200}}
+    page: {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+    page_size: {name: page_size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+  responses:
+    Problem:
+      description: "RFC 9457 problem (a 401 also sends WWW-Authenticate: Bearer)"
+      content: {application/problem+json: {schema: {$ref: "#/components/schemas/Problem"}}}
+
+  # Response schemas use only the JSON Schema keywords backend/common/jsonschema_lite.py implements, so the contract
+  # tests validate every response against this file with no third-party validator.
+  schemas:
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, detail]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer, minimum: 400, maximum: 599}
+        detail: {type: string}
+        instance: {type: string}
+        errors: {type: array, items: {type: string}, description: "Rule-tagged reasons (ingest), first 50"}
+        error_count: {type: integer, minimum: 0}
+
+    Ts: {type: string, format: date-time}
+    TsOrNull: {type: [string, "null"], format: date-time}
+    Rate: {type: [number, "null"], minimum: 0, maximum: 1, description: "k / n rounded to 3 places; null when n = 0"}
+
+    Page:
+      type: object
+      required: [items, page, page_size, total, total_pages]
+      properties:
+        items: {type: array}
+        page: {type: integer, minimum: 1}
+        page_size: {type: integer, minimum: 1, maximum: 100}
+        total: {type: integer, minimum: 0}
+        total_pages: {type: integer, minimum: 0}
+    ProjectPage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/Project"}}}}]}
+    TracePage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/Trace"}}}}]}
+    FeedbackPage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/Feedback"}}}}]}
+    EvaluatorPage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/Evaluator"}}}}]}
+    MonitorPage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/Monitor"}}}}]}
+    AlertPage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/Alert"}}}}]}
+    DatasetPage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/Dataset"}}}}]}
+    ExamplePage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/Example"}}}}]}
+    ExperimentPage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/Experiment"}}}}]}
+    ExperimentRowPage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/ExperimentRow"}}}}]}
+    PlaygroundRunPage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/PlaygroundRun"}}}}]}
+    AnnotationQueuePage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/AnnotationQueue"}}}}]}
+
+    LogPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_after]
+      properties:
+        items: {type: array, items: {$ref: "../backend/shape_b/schema.json#/$defs/row"}}
+        next_after: {type: [integer, "null"], description: Pass as `after` for the next page; null on the last page}
+    IngestRequest:
+      type: object
+      additionalProperties: false
+      required: [rows]
+      properties:
+        rows: {type: array, minItems: 1, description: "At most 1000 shape B rows, in append order.", items: {$ref: "../backend/shape_b/schema.json#/$defs/row"}}
+    IngestResult:
+      type: object
+      additionalProperties: false
+      required: [added, duplicates, log_rows, replayed]
+      properties:
+        added: {type: integer, minimum: 0}
+        duplicates: {type: integer, minimum: 0, description: Rows already stored with the same content (no-op)}
+        log_rows: {type: integer, minimum: 0}
+        replayed: {type: boolean, description: "true: an Idempotency-Key replay; added/duplicates are the first answer's"}
+
+    Meta:
+      type: object
+      additionalProperties: false
+      required: [sample_now, connected, now, log_rows, grading_backlog, limits]
+      properties:
+        now: {$ref: "#/components/schemas/Ts", description: The server clock every as-of number uses}
+        grading_backlog: {type: integer, minimum: 0, description: Leads with new events not graded yet}
+        sample_now: {$ref: "#/components/schemas/Ts", description: The sample data's "now" (the engine's evaluators ran as of it)}
+        connected: {$ref: "#/components/schemas/Ts", description: When the workspace connected; monitors never fire before it}
+        log_rows: {type: object, additionalProperties: {type: integer, minimum: 0}, description: Row count per kind}
+        limits: {type: array, items: {type: string}, description: Honest limits to show next to the numbers}
+
+    Project:
+      type: object
+      additionalProperties: false
+      required: [name, traces, spans, errors, llm_calls, tokens, cost_usd, alerts, feedback]
+      properties:
+        name: {type: string}
+        traces: {type: integer, minimum: 0}
+        spans: {type: integer, minimum: 0}
+        errors: {type: integer, minimum: 0}
+        llm_calls: {type: integer, minimum: 0}
+        tokens: {type: integer, minimum: 0}
+        cost_usd: {type: number, minimum: 0}
+        alerts: {type: integer, minimum: 0}
+        feedback:
+          type: object
+          description: Per evaluator name
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required: [runs, passed]
+            properties: {runs: {type: integer, minimum: 0}, passed: {type: integer, minimum: 0}}
+
+    Trace:
+      type: object
+      additionalProperties: false
+      description: |
+        kind lead: one lead in one project. The id is an HMAC of (project, person) under the workspace's secret trace
+        key, so it cannot be derived from an email. Events with no person form one "Unattributed events" trace per
+        project (person null). Playground runs are not traced (see .../playground/runs).
+        kind deal: one HubSpot deal: its own events plus every event of each associated contact; stages are its
+        dealstage values (pipeline stage ids) in time order; outcome won, lost or open.
+        kind account: one company (email domain; a free-mail lead counts only through its HubSpot company): every
+        event of its leads. Deal and account traces show events that also sit on a lead trace: their spans have their
+        own ids and an `event_id`, and carry that event's grades and alerts (nothing is graded twice).
+        See briefs/deal-account-traces.md.
+      required: [id, project, person, account, name, company, rating, start, end, span_count, error_count, llm_calls,
+                 tokens, cost_usd, status, alert_count, monitors, failing_evaluators, stages, current_stage, outcome, channel, kind, deal]
+      properties:
+        id: {type: string, pattern: "^tr_[0-9a-f]{16}$"}
+        kind: {enum: [lead, deal, account]}
+        members: {type: array, items: {type: string}, description: "Deal and account traces only: the people on it (emails), sorted"}
+        deal:
+          description: The HubSpot deal (kind deal); null otherwise
+          anyOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [id, name, amount, pipeline, stage, closedate]
+              properties:
+                id: {type: string}
+                name: {type: [string, "null"]}
+                amount: {type: [number, "null"]}
+                pipeline: {type: [string, "null"]}
+                stage: {type: string, description: The current dealstage (a pipeline stage id)}
+                closedate: {$ref: "#/components/schemas/TsOrNull"}
+        project: {type: string}
+        person: {type: [string, "null"], description: "The lead's email; null on a project's unattributed trace"}
+        account: {type: [string, "null"]}
+        name: {type: string}
+        company: {type: [string, "null"]}
+        rating: {type: [string, "null"]}
+        start: {$ref: "#/components/schemas/Ts"}
+        end: {$ref: "#/components/schemas/Ts"}
+        span_count: {type: integer, minimum: 1}
+        error_count: {type: integer, minimum: 0}
+        llm_calls: {type: integer, minimum: 0}
+        tokens: {type: integer, minimum: 0}
+        cost_usd: {type: number, minimum: 0}
+        status: {enum: [ok, error]}
+        alert_count: {type: integer, minimum: 0}
+        monitors: {type: array, items: {type: string}, description: Monitors that fired on this trace (distinct)}
+        failing_evaluators: {type: array, items: {type: string}}
+        stages: {type: array, minItems: 1, items: {$ref: "#/components/schemas/Stage"}, description: "Stages reached, in stage order"}
+        current_stage: {type: string, description: "Lead and account: entered, email, reply, meeting, deal. Deal: a dealstage id"}
+        outcome: {enum: [meeting_14d, replied_30d, no_first_email, stalled_first_email, moving, won, lost, open]}
+        channel:
+          description: "Where the lead came from: its HubSpot contact's original traffic source (api/HUBSPOT.md 4b); null when no contact carries one"
+          anyOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [source, detail, campaign, latest_source]
+              properties:
+                source: {type: string, minLength: 1, description: "HubSpot's value as stored: ORGANIC_SEARCH, PAID_SEARCH, EMAIL_MARKETING, SOCIAL_MEDIA, REFERRALS, OTHER_CAMPAIGNS, DIRECT_TRAFFIC, OFFLINE, PAID_SOCIAL, AI_REFERRALS (a new HubSpot value passes through; the `channel` filter takes the listed ones)"}
+                detail: {type: [string, "null"], description: "The drill-down that is not the campaign (search term, referring domain, social site, entrance URL, offline method)"}
+                campaign: {type: [string, "null"], description: "utm_campaign from the drill-downs, else the contact's lead_campaign (an event)"}
+                latest_source: {type: [string, "null"], description: hs_latest_source}
+    Stage:
+      type: object
+      additionalProperties: false
+      required: [stage, entered_at, left_at, wait_s]
+      properties:
+        stage: {type: string, minLength: 1, description: "Lead and account: entered, email, reply, meeting, deal. Deal: a dealstage id (default pipeline: appointmentscheduled ... closedwon, closedlost)"}
+        entered_at: {$ref: "#/components/schemas/Ts"}
+        left_at: {$ref: "#/components/schemas/TsOrNull", description: When the next reached stage began; null at the current stage}
+        wait_s: {type: number, minimum: 0, description: "Seconds at this stage: to left_at, or to the server clock (meta.now) at the current stage"}
+
+    Span:
+      type: object
+      description: One step of a lead's path (an LLM call, an email, a CRM change...). inputs/outputs are typed per run_type.
+      required: [id, trace_id, parent_id, name, run_type, source, source_record, start, end, duration_s, time_from, by, status, inputs, outputs, tokens, cost_usd]
+      properties:
+        id: {type: string}
+        trace_id: {type: string}
+        parent_id: {type: [string, "null"], description: Null only on the root (run_type chain)}
+        name: {type: string}
+        run_type: {enum: [chain, llm, email, crm, meeting, product, call, badge_scan, booth_note, demo, support_chat, page_view, identity]}
+        source: {type: [string, "null"], description: "Source system (hubspot, gmail, google-calendar, call-recorder, segment, socio, llm-log, playground)"}
+        source_record:
+          description: "The record this span came from in its source system: system + the record ref the connector stored (e.g. hubspot:contact:123); null on the root"
+          anyOf:
+            - {type: "null"}
+            - {type: object, additionalProperties: false, required: [system, ref], properties: {system: {type: string}, ref: {type: string}}}
+        start: {$ref: "#/components/schemas/Ts"}
+        end: {$ref: "#/components/schemas/Ts"}
+        duration_s: {type: number, minimum: 0}
+        time_from: {enum: [occurred_at, observed_at], description: "observed_at: the source gave no time, so start is when we saw it"}
+        by: {type: [string, "null"]}
+        status: {enum: [ok, error]}
+        inputs: {type: object}
+        outputs: {type: object}
+        tokens: {type: integer, minimum: 0}
+        cost_usd: {type: number, minimum: 0}
+        event_id: {type: string, description: "Deal and account traces only: the event this span shows (its id on the lead trace); its grades and alerts are this span's"}
+      allOf:
+        - {if: {properties: {run_type: {const: chain}}}, then: {properties: {inputs: {$ref: "#/components/schemas/ChainIn"}, outputs: {$ref: "#/components/schemas/Empty"}}}}
+        - {if: {properties: {run_type: {const: llm}}}, then: {properties: {inputs: {$ref: "#/components/schemas/LlmIn"}, outputs: {$ref: "#/components/schemas/LlmOut"}}}}
+        - {if: {properties: {run_type: {const: email}}}, then: {properties: {inputs: {$ref: "#/components/schemas/EmailIn"}, outputs: {$ref: "#/components/schemas/TextOut"}}}}
+        - {if: {properties: {run_type: {const: crm}}}, then: {properties: {inputs: {$ref: "#/components/schemas/ActionIn"}, outputs: {$ref: "#/components/schemas/CrmOut"}}}}
+        - {if: {properties: {run_type: {enum: [meeting, product]}}}, then: {properties: {inputs: {$ref: "#/components/schemas/ActionIn"}, outputs: {$ref: "#/components/schemas/ActionOut"}}}}
+        - {if: {properties: {run_type: {const: call}}}, then: {properties: {inputs: {$ref: "#/components/schemas/Empty"}, outputs: {$ref: "#/components/schemas/CallOut"}}}}
+        - {if: {properties: {run_type: {const: badge_scan}}}, then: {properties: {inputs: {$ref: "#/components/schemas/Empty"}, outputs: {$ref: "#/components/schemas/BadgeOut"}}}}
+        - {if: {properties: {run_type: {enum: [booth_note, demo, support_chat]}}}, then: {properties: {inputs: {$ref: "#/components/schemas/Empty"}, outputs: {$ref: "#/components/schemas/TextOut"}}}}
+        - {if: {properties: {run_type: {const: page_view}}}, then: {properties: {inputs: {$ref: "#/components/schemas/Empty"}, outputs: {$ref: "#/components/schemas/PageViewOut"}}}}
+        - {if: {properties: {run_type: {const: identity}}}, then: {properties: {inputs: {$ref: "#/components/schemas/Empty"}, outputs: {$ref: "#/components/schemas/IdentityOut"}}}}
+    Empty: {type: object, additionalProperties: false}
+    ChainIn:
+      type: object
+      additionalProperties: false
+      required: [person, account]
+      properties: {person: {type: [string, "null"]}, account: {type: [string, "null"]}}
+    LlmIn:
+      type: object
+      additionalProperties: false
+      required: [agent, provider, model, prompt_id, prompt_version, inputs]
+      properties:
+        agent: {type: string, description: "research-agent, ai-sdr, playground, ..."}
+        provider: {type: string}
+        model: {type: string}
+        prompt_id: {type: string}
+        prompt_version: {type: string}
+        inputs: {type: object, description: The prompt variables the call saw}
+    LlmOut:
+      type: object
+      additionalProperties: false
+      required: [output, tokens_in, tokens_out, cost_usd, latency_ms, status, error, byok]
+      properties:
+        output: {type: [string, "null"]}
+        tokens_in: {type: integer, minimum: 0}
+        tokens_out: {type: integer, minimum: 0}
+        cost_usd: {type: number, minimum: 0}
+        latency_ms: {type: integer, minimum: 0}
+        status: {enum: [ok, error]}
+        error: {type: [string, "null"]}
+        byok: {anyOf: [{type: "null"}, {$ref: "#/components/schemas/Byok"}]}
+    Byok:
+      type: object
+      additionalProperties: false
+      required: [provider, model, base_url]
+      description: The provider she chose. Never a key.
+      properties:
+        provider: {enum: [anthropic, openai, openai-compatible]}
+        model: {type: string}
+        base_url: {type: [string, "null"]}
+    EmailIn:
+      type: object
+      additionalProperties: false
+      required: [action, subject]
+      properties: {action: {enum: [sent, opened, replied, forwarded, received]}, subject: {type: [string, "null"]}}
+    ActionIn:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties: {action: {type: string}}
+    TextOut:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties: {text: {type: string}}
+    ActionOut:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties: {text: {type: string}, campaign: {type: [string, "null"]}}
+    CrmOut:
+      type: object
+      additionalProperties: false
+      required: [text, stage, campaign]
+      properties: {text: {type: string}, stage: {type: [string, "null"]}, campaign: {type: [string, "null"]}}
+    CallOut:
+      type: object
+      additionalProperties: false
+      required: [text, duration_s, excerpts]
+      properties:
+        text: {type: string}
+        duration_s: {type: integer, minimum: 0}
+        excerpts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [at_s, speaker, text]
+            properties: {at_s: {type: integer, minimum: 0}, speaker: {type: string}, text: {type: string}}
+    BadgeOut:
+      type: object
+      additionalProperties: false
+      required: [person_name, title, company, employees]
+      properties:
+        person_name: {type: [string, "null"]}
+        title: {type: [string, "null"]}
+        company: {type: [string, "null"]}
+        employees: {type: [integer, "null"], minimum: 0}
+        rating: {type: [string, "null"]}
+        campaign: {type: [string, "null"]}
+    PageViewOut:
+      type: object
+      additionalProperties: false
+      required: [path, text]
+      properties: {path: {type: [string, "null"]}, text: {type: string}}
+    IdentityOut:
+      type: object
+      additionalProperties: false
+      required: [source_ref, person_key, account_key]
+      properties: {source_ref: {type: string}, person_key: {type: [string, "null"]}, account_key: {type: [string, "null"]}}
+
+    SpanNode:
+      allOf:
+        - {$ref: "#/components/schemas/Span"}
+        - type: object
+          required: [feedback, alerts, children]
+          properties:
+            feedback: {type: array, items: {$ref: "#/components/schemas/Feedback"}}
+            alerts: {type: array, items: {$ref: "#/components/schemas/Alert"}}
+            children: {type: array, items: {$ref: "#/components/schemas/SpanNode"}}
+    TraceDetail:
+      type: object
+      additionalProperties: false
+      required: [trace, root, span_count, truncated]
+      properties:
+        trace: {$ref: "#/components/schemas/Trace"}
+        root: {$ref: "#/components/schemas/SpanNode"}
+        span_count: {type: integer, minimum: 1}
+        truncated: {type: boolean, description: True when the trace has more than 1000 spans (the rest are cut)}
+    SpanDetail:
+      allOf:
+        - {$ref: "#/components/schemas/Span"}
+        - type: object
+          required: [feedback, alerts]
+          properties:
+            feedback: {type: array, items: {$ref: "#/components/schemas/Feedback"}}
+            alerts: {type: array, items: {$ref: "#/components/schemas/Alert"}}
+
+    Feedback:
+      type: object
+      additionalProperties: false
+      description: One evaluator result on one span (LangSmith feedback); an `eval` decision row in the log.
+      required: [id, evaluator, version, kind, project, trace_id, span_id, at, passed, rationale, judge, label, in_queue]
+      properties:
+        id: {type: string, pattern: "^dc_[0-9a-f]{20}$"}
+        evaluator: {type: string}
+        version: {type: string}
+        kind: {enum: [code, llm_judge]}
+        project: {type: string}
+        trace_id: {type: [string, "null"]}
+        span_id: {type: string}
+        at: {$ref: "#/components/schemas/Ts"}
+        passed: {type: boolean}
+        rationale: {type: string}
+        judge: {anyOf: [{type: "null"}, {$ref: "#/components/schemas/Judge"}]}
+        label: {anyOf: [{type: "null"}, {$ref: "#/components/schemas/Label"}]}
+        in_queue: {type: boolean}
+        lead:
+          description: "Only on annotation queue items: the lead the result is about (null when its trace is gone)"
+          anyOf:
+            - {type: "null"}
+            - type: object
+              additionalProperties: false
+              required: [name, company, project]
+              properties: {name: {type: string}, company: {type: [string, "null"]}, project: {type: string}}
+    Judge:
+      type: object
+      additionalProperties: false
+      required: [provider, model, prompt_id, prompt_version]
+      properties: {provider: {type: string}, model: {type: string}, prompt_id: {type: string}, prompt_version: {type: string}}
+    Label:
+      type: object
+      additionalProperties: false
+      required: [right, by, at, note]
+      description: The latest right/wrong click on this result
+      properties: {right: {type: boolean}, by: {type: string}, at: {$ref: "#/components/schemas/Ts"}, note: {type: [string, "null"]}}
+
+    Evaluator:
+      type: object
+      additionalProperties: false
+      required: [name, version, kind, target, description, judge, runs, passed, pass_rate, labelled, agreed, agreement, versions]
+      properties:
+        name: {type: string}
+        version: {type: string, description: Current version}
+        kind: {enum: [code, llm_judge]}
+        target: {type: string}
+        description: {type: string}
+        judge: {anyOf: [{type: "null"}, {$ref: "#/components/schemas/Judge"}]}
+        runs: {type: integer, minimum: 0}
+        passed: {type: integer, minimum: 0}
+        pass_rate: {$ref: "#/components/schemas/Rate"}
+        labelled: {type: integer, minimum: 0}
+        agreed: {type: integer, minimum: 0, description: Labels that marked the result right}
+        agreement: {$ref: "#/components/schemas/Rate"}
+        custom:
+          type: object
+          additionalProperties: false
+          description: Only on her own evaluators (absent on built-ins)
+          required: [spec, requirement, approved_by, approved_at, decision_id]
+          properties:
+            spec: {$ref: "#/components/schemas/EvaluatorSpec"}
+            requirement: {type: [string, "null"]}
+            approved_by: {type: string}
+            approved_at: {$ref: "#/components/schemas/Ts"}
+            decision_id: {type: string, pattern: "^dc_[0-9a-f]{20}$"}
+        versions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [version, runs, passed, pass_rate]
+            properties: {version: {type: string}, runs: {type: integer, minimum: 0}, passed: {type: integer, minimum: 0}, pass_rate: {$ref: "#/components/schemas/Rate"}}
+    Monitor:
+      type: object
+      additionalProperties: false
+      required: [name, version, description, fired]
+      properties: {name: {type: string}, version: {type: string}, description: {type: string}, fired: {type: integer, minimum: 0}}
+    Alert:
+      type: object
+      additionalProperties: false
+      required: [id, monitor, version, project, trace_id, span_id, fired_at, reason]
+      properties:
+        id: {type: string, pattern: "^dc_[0-9a-f]{20}$"}
+        monitor: {type: string}
+        version: {type: string}
+        project: {type: string}
+        trace_id: {type: [string, "null"]}
+        span_id: {type: string}
+        fired_at: {$ref: "#/components/schemas/Ts"}
+        reason: {type: string}
+
+    Dataset:
+      type: object
+      additionalProperties: false
+      required: [name, project, description, example_count]
+      properties: {name: {type: string}, project: {type: string}, description: {type: string}, example_count: {type: integer, minimum: 0}}
+    Example:
+      type: object
+      additionalProperties: false
+      required: [trace_id, inputs, reference]
+      properties:
+        trace_id: {type: string}
+        inputs:
+          type: object
+          additionalProperties: false
+          required: [scan_at, account]
+          properties: {scan_at: {$ref: "#/components/schemas/Ts"}, account: {type: [string, "null"]}}
+        reference:
+          type: object
+          additionalProperties: false
+          required: [meeting_14d, replied_30d]
+          description: Outcomes under the owner's pre-registered windows
+          properties: {meeting_14d: {type: boolean}, replied_30d: {type: boolean}}
+    Experiment:
+      type: object
+      additionalProperties: false
+      required: [id, dataset, change, decided_at, metric, predicted_effect_pts, predicted, flips, resolution, summary, row_count, limits]
+      properties:
+        id: {type: string, pattern: "^dc_[0-9a-f]{20}$"}
+        dataset: {type: string}
+        change:
+          type: object
+          additionalProperties: false
+          required: [name, rule, route_to, within_h]
+          properties: {name: {type: string}, rule: {type: string}, route_to: {type: string}, within_h: {type: number}}
+        decided_at: {$ref: "#/components/schemas/Ts"}
+        metric: {type: string}
+        predicted_effect_pts: {type: [number, "null"]}
+        predicted: {type: object}
+        flips:
+          type: array
+          description: As registered on the decision row when the experiment was run
+          items:
+            type: object
+            additionalProperties: false
+            required: [account_name, period, direction, why, past_decision]
+            properties: {account_name: {type: string}, period: {type: string}, direction: {enum: [win, loss]}, why: {type: string}, past_decision: {type: [string, "null"]}}
+        resolution: {type: object, required: [rule_id, horizon_at, rule]}
+        summary: {$ref: "#/components/schemas/ExperimentSummary"}
+        row_count: {type: integer, minimum: 0}
+        limits: {type: array, items: {type: string}}
+    ExperimentSummary:
+      type: object
+      additionalProperties: false
+      description: The replay recomputed from the log now
+      required: [leads, routed, ae_daily_capacity, base_pass, cand_pass, wins, losses, meetings_14d, meeting_rate_if_fast,
+                 meeting_rate_if_slow, est_meetings_14d, effect_pts]
+      properties:
+        leads: {type: integer, minimum: 0}
+        routed: {type: integer, minimum: 0}
+        ae_daily_capacity: {type: integer, minimum: 0}
+        base_pass: {type: integer, minimum: 0}
+        cand_pass: {type: integer, minimum: 0}
+        wins: {type: integer, minimum: 0}
+        losses: {type: integer, minimum: 0}
+        meetings_14d: {type: integer, minimum: 0}
+        meeting_rate_if_fast: {type: number}
+        meeting_rate_if_slow: {type: number}
+        est_meetings_14d: {type: integer, description: "Estimate (meetings are not replayable), labelled so in limits"}
+        effect_pts: {type: number}
+    Arm:
+      type: object
+      additionalProperties: false
+      required: [first_touch_h, followup_24h]
+      properties: {first_touch_h: {type: [number, "null"]}, followup_24h: {type: boolean}}
+    ExperimentRow:
+      type: object
+      additionalProperties: false
+      required: [trace_id, anchor_id, person, account, company, scan_at, routed, base_by, past_decision, meeting_14d, replied_30d, base, cand, flip]
+      properties:
+        trace_id: {type: string}
+        anchor_id: {type: string}
+        person: {type: string}
+        account: {type: [string, "null"]}
+        company: {type: [string, "null"]}
+        scan_at: {$ref: "#/components/schemas/Ts"}
+        routed: {type: boolean}
+        base_by: {type: [string, "null"]}
+        past_decision: {type: [string, "null"], description: The followup_24h result this lead got at the time}
+        meeting_14d: {type: boolean}
+        replied_30d: {type: boolean}
+        base: {$ref: "#/components/schemas/Arm"}
+        cand: {$ref: "#/components/schemas/Arm"}
+        flip: {enum: [win, loss, null]}
+
+    Quantiles:
+      type: object
+      required: [n, p25, p50, p75, p90]
+      properties:
+        n: {type: integer, minimum: 0}
+        p25: {type: [number, "null"]}
+        p50: {type: [number, "null"]}
+        p75: {type: [number, "null"]}
+        p90: {type: [number, "null"]}
+    StageLegs:
+      type: object
+      additionalProperties: false
+      required: [as_of, traces, legs, reached, waiting]
+      properties:
+        as_of: {$ref: "#/components/schemas/Ts"}
+        traces: {type: integer, minimum: 0}
+        legs:
+          type: array
+          items: {allOf: [{$ref: "#/components/schemas/Quantiles"}, {type: object, required: [from, to], properties: {from: {type: string}, to: {type: string}}}]}
+        reached:
+          type: array
+          items: {allOf: [{$ref: "#/components/schemas/Quantiles"}, {type: object, required: [stage], properties: {stage: {type: string}}}]}
+        waiting:
+          type: array
+          items: {allOf: [{$ref: "#/components/schemas/Quantiles"}, {type: object, required: [stage], properties: {stage: {type: string}}}]}
+    Timeseries:
+      type: object
+      additionalProperties: false
+      required: [metric, interval, group_by, days, series]
+      properties:
+        metric: {enum: [monitor_fires, evaluator_pass_rate, traces_started]}
+        interval: {enum: [day]}
+        group_by: {type: [string, "null"]}
+        days: {type: array, items: {type: string, format: date}}
+        series:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [labels, points]
+            properties:
+              labels: {type: object, additionalProperties: {type: [string, "null"]}, description: "{} ungrouped; {monitor}; {evaluator, version}; {rating}"}
+              points:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [day, n, k, value]
+                  properties: {day: {type: string, format: date}, n: {type: integer, minimum: 0}, k: {type: [integer, "null"], minimum: 0}, value: {type: [number, "null"]}}
+    Settings:
+      type: object
+      additionalProperties: false
+      required: [grading, judge, allowed_hosts, evaluators]
+      properties:
+        grading: {enum: ["on", "off"]}
+        judge:
+          anyOf:
+            - {type: "null"}
+            - type: object
+              additionalProperties: false
+              required: [provider, model, base_url]
+              description: "The background LLM judge. The key is the workspace secret JUDGE_KEY_<WS>, never here."
+              properties: {provider: {enum: [stub, anthropic, openai, openai-compatible]}, model: {type: string, minLength: 1}, base_url: {type: [string, "null"]}}
+        allowed_hosts: {type: array, items: {type: string}, description: "Extra BYOK hosts (her Model Router, an internal gateway)"}
+        evaluators:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required: [sample_rate, daily_cap]
+            properties: {sample_rate: {type: number, minimum: 0, maximum: 1}, daily_cap: {type: [integer, "null"], minimum: 0}}
+
+    PlaygroundRunRequest:
+      type: object
+      additionalProperties: false
+      required: [trace_id, prompt_version, provider, model]
+      properties:
+        trace_id: {type: string, pattern: "^tr_[0-9a-f]{16}$", description: The lead to run on}
+        prompt_version: {enum: [v1, v2], description: followup-draft prompt version}
+        provider: {enum: [stub, anthropic, openai, openai-compatible]}
+        model: {type: string, minLength: 1}
+        base_url: {type: [string, "null"], description: "Required for openai-compatible (her endpoint or Model Router)."}
+    PlaygroundRun:
+      type: object
+      additionalProperties: false
+      required: [id, at, prompt_id, prompt_version, byok, ran_on, inputs, output, status, error, latency_ms, lead_trace_id]
+      properties:
+        id: {type: string, pattern: "^ev_[0-9a-f]{20}$"}
+        at: {$ref: "#/components/schemas/Ts"}
+        prompt_id: {type: string}
+        prompt_version: {type: string}
+        byok: {anyOf: [{type: "null"}, {$ref: "#/components/schemas/Byok"}]}
+        ran_on:
+          type: object
+          additionalProperties: false
+          required: [provider, model]
+          properties: {provider: {type: string}, model: {type: string}}
+        inputs: {type: object}
+        output: {type: [string, "null"]}
+        status: {enum: [ok, error]}
+        error: {type: [string, "null"], description: "Ours, never the provider's body: e.g. provider returned HTTP 401"}
+        latency_ms: {type: integer, minimum: 0}
+        lead_trace_id: {type: [string, "null"]}
+    PlaygroundRunResult:
+      type: object
+      additionalProperties: false
+      required: [created, run]
+      properties: {created: {type: boolean}, run: {$ref: "#/components/schemas/PlaygroundRun"}}
+
+    AnnotationQueue:
+      type: object
+      additionalProperties: false
+      required: [name, rule, item_count, pending, labelled]
+      properties: {name: {type: string}, rule: {type: string}, item_count: {type: integer, minimum: 0}, pending: {type: integer, minimum: 0}, labelled: {type: integer, minimum: 0}}
+    LabelRequest:
+      type: object
+      additionalProperties: false
+      required: [right, by]
+      properties:
+        right: {type: boolean}
+        by: {type: string, minLength: 1}
+        note: {type: [string, "null"]}
+    LabelResult:
+      type: object
+      additionalProperties: false
+      required: [created, outcome_id, feedback]
+      properties:
+        created: {type: boolean}
+        outcome_id: {type: string, pattern: "^oc_[0-9a-f]{20}$"}
+        feedback: {$ref: "#/components/schemas/Feedback"}
+
+    EvaluatorSpec: {$ref: "../backend/shape_b/schema.json#/$defs/evaluator_spec"}
+    ContextDoc:
+      type: object
+      additionalProperties: false
+      required: [name, text, updated_at]
+      properties: {name: {type: string}, text: {type: string}, updated_at: {$ref: "#/components/schemas/Ts"}}
+    ContextDocs:
+      type: object
+      additionalProperties: false
+      required: [docs]
+      properties: {docs: {type: array, items: {$ref: "#/components/schemas/ContextDoc"}}}
+    ContextDocsRequest:
+      type: object
+      additionalProperties: false
+      required: [docs]
+      properties:
+        docs:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, text]
+            properties: {name: {type: string, minLength: 1}, text: {type: string, minLength: 1}}
+    EvalExample:
+      type: object
+      additionalProperties: false
+      required: [span_id, expected, note]
+      properties: {span_id: {type: string, pattern: "^ev_[0-9a-f]{20}$"}, expected: {enum: [pass, fail]}, note: {type: [string, "null"]}}
+    LeadRef:
+      description: The lead a span belongs to (null when its trace is gone)
+      anyOf:
+        - {type: "null"}
+        - type: object
+          additionalProperties: false
+          required: [name, company, project]
+          properties: {name: {type: string}, company: {type: [string, "null"]}, project: {type: string}}
+    EvalExampleOut:
+      type: object
+      additionalProperties: false
+      required: [span_id, expected, note]
+      description: An example as stored; GET adds the trace and lead it belongs to
+      properties: {span_id: {type: string, pattern: "^ev_[0-9a-f]{20}$"}, expected: {enum: [pass, fail]}, note: {type: [string, "null"]},
+                   trace_id: {type: [string, "null"]}, lead: {$ref: "#/components/schemas/LeadRef"}}
+    EvalDataset:
+      type: object
+      additionalProperties: false
+      required: [name, description, examples, updated_at]
+      properties:
+        name: {type: string}
+        description: {type: [string, "null"]}
+        examples: {type: array, items: {$ref: "#/components/schemas/EvalExampleOut"}}
+        updated_at: {$ref: "#/components/schemas/Ts"}
+    EvalDatasetRequest:
+      type: object
+      additionalProperties: false
+      required: [examples]
+      properties:
+        description: {type: [string, "null"]}
+        examples:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [span_id, expected]
+            properties: {span_id: {type: string}, expected: {enum: [pass, fail]}, note: {type: [string, "null"]}}
+    EvalDatasetSummary:
+      type: object
+      additionalProperties: false
+      required: [name, description, example_count, updated_at]
+      properties: {name: {type: string}, description: {type: [string, "null"]}, example_count: {type: integer, minimum: 0}, updated_at: {$ref: "#/components/schemas/Ts"}}
+    EvalDatasetSummaryPage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/EvalDatasetSummary"}}}}]}
+    DraftRequest:
+      type: object
+      additionalProperties: false
+      required: [requirement]
+      properties:
+        requirement: {type: string, minLength: 1, description: "Her requirement in plain words; quote exact phrases to check for"}
+        event_name: {type: [string, "null"], description: "The span type to grade; guessed from the requirement when absent"}
+        dataset: {type: [string, "null"], description: "A labelled dataset the live drafter learns from"}
+    Draft:
+      type: object
+      additionalProperties: false
+      required: [requirement, spec, drafted_by, note]
+      properties:
+        requirement: {type: string}
+        spec: {$ref: "#/components/schemas/EvaluatorSpec"}
+        drafted_by: {type: object, additionalProperties: false, required: [provider, model], properties: {provider: {type: string}, model: {type: string}}}
+        repairs: {type: integer, minimum: 0, maximum: 1, description: "Live drafter only: 1 when its first answer broke the grammar or named data this workspace lacks and one repair round fixed it"}
+        note: {type: string}
+    PreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [spec]
+      properties:
+        spec: {$ref: "#/components/schemas/EvaluatorSpec"}
+        name: {type: [string, "null"], description: "Shown as the judge prompt id (custom:<name>)"}
+        dataset: {type: [string, "null"]}
+        limit: {type: integer, minimum: 1, maximum: 500, default: 100}
+    PreviewResult:
+      type: object
+      additionalProperties: false
+      required: [span_id, trace_id, lead, passed, rationale]
+      description: "One result: span scope grades the span; trace scope grades the lead, on its anchor event (or its first event)"
+      properties: {span_id: {type: string}, trace_id: {type: [string, "null"]}, lead: {$ref: "#/components/schemas/LeadRef"}, passed: {type: boolean}, rationale: {type: string}}
+    Preview:
+      type: object
+      additionalProperties: false
+      required: [spec, unit, matched, pending, graded, passed, failed, unjudged, truncated, judge, warning, results, agreement]
+      properties:
+        spec: {$ref: "#/components/schemas/EvaluatorSpec"}
+        unit: {enum: [span, lead], description: "What one result is about: span scope grades spans, trace scope grades leads"}
+        matched: {type: integer, minimum: 0, description: "Spans (or leads) the graders would grade, pending ones included"}
+        pending: {type: integer, minimum: 0, description: "Trace scope: leads whose window is still open; the cron grades them when it closes"}
+        warning: {type: [string, "null"], description: "Set when matched is 0: approving would grade nothing (approve then refuses without force)"}
+        graded: {type: integer, minimum: 0, description: "Graded here (at most limit)"}
+        passed: {type: integer, minimum: 0}
+        failed: {type: integer, minimum: 0}
+        unjudged: {type: integer, minimum: 0, description: "LLM judge gave no usable answer (or no key): not counted"}
+        truncated: {type: boolean}
+        judge: {anyOf: [{type: "null"}, {$ref: "#/components/schemas/Judge"}]}
+        results: {type: array, items: {$ref: "#/components/schemas/PreviewResult"}}
+        agreement:
+          anyOf:
+            - {type: "null"}
+            - type: object
+              additionalProperties: false
+              required: [dataset, examples, graded, agreed, rate, disagreements, not_applicable]
+              properties:
+                dataset: {type: string}
+                examples: {type: integer, minimum: 0}
+                graded: {type: integer, minimum: 0}
+                agreed: {type: integer, minimum: 0}
+                rate: {$ref: "#/components/schemas/Rate"}
+                disagreements:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [span_id, trace_id, lead, expected, got, rationale, note]
+                    properties: {span_id: {type: string}, trace_id: {type: [string, "null"]}, lead: {$ref: "#/components/schemas/LeadRef"}, expected: {enum: [pass, fail]}, got: {enum: [pass, fail]}, rationale: {type: string}, note: {type: [string, "null"]}}
+                not_applicable: {type: array, items: {type: string}, description: "Examples the spec does not grade (other span type, no lead, filtered out by where)"}
+    ApproveRequest:
+      type: object
+      additionalProperties: false
+      required: [name, spec, description, by]
+      properties:
+        name: {type: string, pattern: "^[a-z][a-z0-9_]{2,40}$"}
+        spec: {$ref: "#/components/schemas/EvaluatorSpec"}
+        description: {type: string, minLength: 1}
+        requirement: {type: [string, "null"]}
+        by: {type: string, minLength: 1}
+        dataset: {type: [string, "null"], description: "The dataset it was checked on: its spans become the decision's evidence"}
+        force: {type: [boolean, "null"], description: "Approve a spec that matches no span or lead today (else 409 Matches nothing)"}
+    ApproveResult:
+      type: object
+      additionalProperties: false
+      required: [created, name, version, decision_id, backfill_queued]
+      properties:
+        created: {type: boolean}
+        name: {type: string}
+        version: {type: string}
+        decision_id: {type: string, pattern: "^dc_[0-9a-f]{20}$"}
+        backfill_queued: {type: boolean}
+    JsonRpcRequest:
+      type: object
+      required: [jsonrpc, method]
+      properties: {jsonrpc: {const: "2.0"}, id: {type: [string, integer]}, method: {type: string}, params: {type: object}}
+    JsonRpcResponse:
+      type: object
+      required: [jsonrpc]
+      properties:
+        jsonrpc: {const: "2.0"}
+        id: {type: [string, integer, "null"]}
+        result: {type: object}
+        error: {type: object, required: [code, message], properties: {code: {type: integer}, message: {type: string}, data: {}}}
+
+    HubspotBackfill:
+      type: object
+      additionalProperties: false
+      required: [phase, after, rows_added, pages, skipped, started_at, finished_at, errors]
+      properties:
+        phase: {enum: [contacts, deals, emails, meetings, calls, done]}
+        after: {type: [string, "null"], description: HubSpot's paging cursor inside the phase}
+        rows_added: {type: integer, minimum: 0}
+        pages: {type: integer, minimum: 0}
+        skipped: {type: array, items: {type: string}, description: "Object types not read, and why (scope not granted, 403)"}
+        started_at: {$ref: "#/components/schemas/Ts"}
+        finished_at: {$ref: "#/components/schemas/TsOrNull"}
+        errors: {type: array, items: {type: string}}
+    HubspotStatus:
+      type: object
+      additionalProperties: false
+      required: [connected, status, mode, portal_id, scopes, installed_at, last_webhook_at, backfill]
+      properties:
+        connected: {type: boolean}
+        status: {enum: [active, revoked, null]}
+        mode: {enum: [oauth, token, null], description: "oauth: the app install; token: a pasted service key or private app token"}
+        portal_id: {type: [string, "null"]}
+        scopes: {type: array, items: {type: string}}
+        installed_at: {$ref: "#/components/schemas/TsOrNull"}
+        last_webhook_at: {$ref: "#/components/schemas/TsOrNull"}
+        backfill: {anyOf: [{$ref: "#/components/schemas/HubspotBackfill"}, {type: "null"}]}
+    HubspotInstall:
+      type: object
+      additionalProperties: false
+      required: [authorize_url, scopes, redirect_uri, state_expires_at]
+      properties:
+        authorize_url: {type: string, pattern: "^https://app\\.hubspot\\.com/oauth/authorize\\?"}
+        scopes: {type: array, items: {type: string}}
+        redirect_uri: {type: string}
+        state_expires_at: {$ref: "#/components/schemas/Ts"}

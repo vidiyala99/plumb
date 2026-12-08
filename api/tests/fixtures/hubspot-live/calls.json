@@ -1,0 +1,61 @@
+{
+ "results": [
+  {
+   "id": "435234674373",
+   "properties": {
+    "hs_call_body": "(Sample call) Brought Maria through our latest product line. She's interested and is going to get back to me.",
+    "hs_call_direction": null,
+    "hs_call_duration": null,
+    "hs_call_title": "Call with Maria Johnson (Sample Contact)",
+    "hs_createdate": "2026-12-07T23:06:24.224Z",
+    "hs_lastmodifieddate": "2026-12-07T23:06:32.013Z",
+    "hs_object_id": "435234674373",
+    "hs_timestamp": "2026-12-07T23:06:24.224Z",
+    "hubspot_owner_id": null
+   },
+   "createdAt": "2026-12-07T23:06:24.224Z",
+   "updatedAt": "2026-12-07T23:06:32.013Z",
+   "archived": false,
+   "url": "https://app-na2.hubspot.com/calls/12345678/review/435234674373",
+   "associations": {
+    "contacts": {
+     "results": [
+      {
+       "id": "615133819591",
+       "type": "call_to_contact"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "435236710118",
+   "properties": {
+    "hs_call_body": "(Sample call) Seems like they're interested in the extra tasty cupcake option. Need to nail down the number of flavors they want. We set up a meeting with his team for next week.",
+    "hs_call_direction": null,
+    "hs_call_duration": null,
+    "hs_call_title": "Call with Brian Halligan (Sample Contact)",
+    "hs_createdate": "2026-12-07T23:06:23.896Z",
+    "hs_lastmodifieddate": "2026-12-07T23:06:32.016Z",
+    "hs_object_id": "435236710118",
+    "hs_timestamp": "2026-12-07T23:06:23.896Z",
+    "hubspot_owner_id": null
+   },
+   "createdAt": "2026-12-07T23:06:23.896Z",
+   "updatedAt": "2026-12-07T23:06:32.016Z",
+   "archived": false,
+   "url": "https://app-na2.hubspot.com/calls/12345678/review/435236710118",
+   "associations": {
+    "contacts": {
+     "results": [
+      {
+       "id": "615115826885",
+       "type": "call_to_contact"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "_source": "Recorded live 2026-12-07 from HubSpot developer test account 12345678 (HubSpot sample records plus one deal the owner added), with the query the Worker sends."
+}

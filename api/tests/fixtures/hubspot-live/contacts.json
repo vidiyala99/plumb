@@ -1,0 +1,79 @@
+{
+ "results": [
+  {
+   "id": "615115826885",
+   "properties": {
+    "company": "HubSpot",
+    "createdate": "2026-12-07T23:06:23.649Z",
+    "email": "bh@hubspot.com",
+    "firstname": "Brian",
+    "hs_analytics_source": "OFFLINE",
+    "hs_analytics_source_data_1": "API",
+    "hs_analytics_source_data_2": "sample-contact",
+    "hs_latest_source": "OFFLINE",
+    "hs_object_id": "615115826885",
+    "hubspot_owner_id": null,
+    "jobtitle": "Executive Chairperson",
+    "lastmodifieddate": "2026-12-07T23:07:34.441Z",
+    "lastname": "Halligan (Sample Contact)",
+    "lifecyclestage": "lead"
+   },
+   "propertiesWithHistory": {
+    "hs_lead_status": [],
+    "lifecyclestage": [
+     {
+      "value": "lead",
+      "timestamp": "2026-12-07T23:06:23.649Z",
+      "sourceType": "API",
+      "sourceId": "sample-contact"
+     }
+    ]
+   },
+   "createdAt": "2026-12-07T23:06:23.649Z",
+   "updatedAt": "2026-12-07T23:07:34.441Z",
+   "archived": false,
+   "url": "https://app-na2.hubspot.com/contacts/12345678/record/0-1/615115826885"
+  },
+  {
+   "id": "615133819591",
+   "properties": {
+    "company": "HubSpot",
+    "createdate": "2026-12-07T23:06:22.926Z",
+    "email": "emailmaria@hubspot.com",
+    "firstname": "Maria",
+    "hs_analytics_source": "OFFLINE",
+    "hs_analytics_source_data_1": "API",
+    "hs_analytics_source_data_2": "sample-contact",
+    "hs_latest_source": "OFFLINE",
+    "hs_object_id": "615133819591",
+    "hubspot_owner_id": null,
+    "jobtitle": "Salesperson",
+    "lastmodifieddate": "2026-12-07T23:44:36.447Z",
+    "lastname": "Johnson (Sample Contact)",
+    "lifecyclestage": "opportunity"
+   },
+   "propertiesWithHistory": {
+    "hs_lead_status": [],
+    "lifecyclestage": [
+     {
+      "value": "opportunity",
+      "timestamp": "2026-12-07T23:44:29.773Z",
+      "sourceType": "DEALS",
+      "sourceId": "deals-lifecycle-sync;dealId=379342290631"
+     },
+     {
+      "value": "lead",
+      "timestamp": "2026-12-07T23:06:22.787Z",
+      "sourceType": "INTERNAL_PROCESSING",
+      "sourceId": "sample-contact"
+     }
+    ]
+   },
+   "createdAt": "2026-12-07T23:06:22.926Z",
+   "updatedAt": "2026-12-07T23:44:36.447Z",
+   "archived": false,
+   "url": "https://app-na2.hubspot.com/contacts/12345678/record/0-1/615133819591"
+  }
+ ],
+ "_source": "Recorded live 2026-12-07 from HubSpot developer test account 12345678 (HubSpot sample records plus one deal the owner added), with the query the Worker sends."
+}

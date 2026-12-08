@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+.runs/
+.dev.vars
+__pycache__/

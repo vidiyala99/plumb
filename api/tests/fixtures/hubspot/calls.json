@@ -1,0 +1,57 @@
+{
+ "_source": "Shapes copied from the developers.hubspot.com reference examples (CRM v3 objects with propertiesWithHistory and embedded associations, owners, engagements), values invented. NOT recorded from a live portal: api/HUBSPOT.md, owner step.",
+ "results": [
+  {
+   "id": "981",
+   "properties": {
+    "hs_object_id": "981",
+    "hs_createdate": "2026-11-21T18:00:00.000Z",
+    "hs_timestamp": "2026-11-21T18:00:00.000Z",
+    "hs_call_title": "Quarry discovery",
+    "hs_call_body": "<p>Pain: PR review backlog, 3 day waits.</p>",
+    "hs_call_duration": "1830000",
+    "hs_call_direction": "OUTBOUND",
+    "hubspot_owner_id": "81001"
+   },
+   "createdAt": "2026-11-21T18:00:00.000Z",
+   "updatedAt": "2026-11-21T18:00:00.000Z",
+   "archived": false,
+   "associations": {
+    "contacts": {
+     "results": [
+      {
+       "id": "504",
+       "type": "call_to_contact"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "982",
+   "properties": {
+    "hs_object_id": "982",
+    "hs_createdate": "2026-11-22T18:00:00.000Z",
+    "hs_timestamp": "2026-11-22T18:00:00.000Z",
+    "hs_call_title": "No notes",
+    "hs_call_body": null,
+    "hs_call_duration": "60000",
+    "hs_call_direction": "INBOUND",
+    "hubspot_owner_id": null
+   },
+   "createdAt": "2026-11-22T18:00:00.000Z",
+   "updatedAt": "2026-11-22T18:00:00.000Z",
+   "archived": false,
+   "associations": {
+    "contacts": {
+     "results": [
+      {
+       "id": "502",
+       "type": "call_to_contact"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

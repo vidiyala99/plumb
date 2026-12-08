@@ -1,0 +1,118 @@
+{
+ "_source": "Shapes copied from the developers.hubspot.com reference examples (CRM v3 objects with propertiesWithHistory and embedded associations, owners, engagements), values invented. NOT recorded from a live portal: api/HUBSPOT.md, owner step.",
+ "results": [
+  {
+   "id": "701",
+   "properties": {
+    "hs_object_id": "701",
+    "createdate": "2026-11-20T10:05:00.000Z",
+    "dealname": "Quarry - pilot",
+    "amount": "1500.50",
+    "pipeline": "default",
+    "dealstage": "contractsent",
+    "hubspot_owner_id": "81001"
+   },
+   "createdAt": "2026-11-20T10:05:00.000Z",
+   "updatedAt": "2026-11-20T10:05:00.000Z",
+   "archived": false,
+   "propertiesWithHistory": {
+    "dealstage": [
+     {
+      "value": "appointmentscheduled",
+      "timestamp": "2026-11-20T10:05:00.000Z",
+      "sourceType": "CRM_UI",
+      "sourceId": "userId:9123",
+      "sourceLabel": null,
+      "updatedByUserId": 9123
+     },
+     {
+      "value": "contractsent",
+      "timestamp": "2026-11-28T16:00:00.250Z",
+      "sourceType": "CRM_UI",
+      "sourceId": "userId:9123",
+      "sourceLabel": null,
+      "updatedByUserId": 9123
+     }
+    ]
+   },
+   "associations": {
+    "contacts": {
+     "results": [
+      {
+       "id": "504",
+       "type": "deal_to_contact"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "702",
+   "properties": {
+    "hs_object_id": "702",
+    "createdate": "2026-11-21T11:00:00.000Z",
+    "dealname": "Unlinked deal",
+    "amount": null,
+    "pipeline": "default",
+    "dealstage": "appointmentscheduled",
+    "hubspot_owner_id": null
+   },
+   "createdAt": "2026-11-21T11:00:00.000Z",
+   "updatedAt": "2026-11-21T11:00:00.000Z",
+   "archived": false,
+   "propertiesWithHistory": {
+    "dealstage": [
+     {
+      "value": "appointmentscheduled",
+      "timestamp": "2026-11-21T11:00:00.000Z",
+      "sourceType": "API",
+      "sourceId": "userId:9123",
+      "sourceLabel": null,
+      "updatedByUserId": 9123
+     }
+    ]
+   }
+  },
+  {
+   "id": "703",
+   "properties": {
+    "hs_object_id": "703",
+    "createdate": "2026-11-25T09:00:00.000Z",
+    "dealname": "Northwind - eval",
+    "amount": "42000",
+    "pipeline": "default",
+    "dealstage": "qualifiedtobuy",
+    "hubspot_owner_id": "81001"
+   },
+   "createdAt": "2026-11-25T09:00:00.000Z",
+   "updatedAt": "2026-11-25T09:00:00.000Z",
+   "archived": false,
+   "propertiesWithHistory": {
+    "dealstage": [
+     {
+      "value": "qualifiedtobuy",
+      "timestamp": "2026-11-25T09:00:00.000Z",
+      "sourceType": "CRM_UI",
+      "sourceId": "userId:9123",
+      "sourceLabel": null,
+      "updatedByUserId": 9123
+     }
+    ]
+   },
+   "associations": {
+    "contacts": {
+     "results": [
+      {
+       "id": "501",
+       "type": "deal_to_contact"
+      },
+      {
+       "id": "502",
+       "type": "deal_to_contact"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

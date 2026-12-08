@@ -1,0 +1,17 @@
+{
+ "results": [
+  {
+   "id": "106501456",
+   "email": "owner@example.com",
+   "type": "PERSON",
+   "firstName": "Test",
+   "lastName": "Owner",
+   "userId": 106501456,
+   "userIdIncludingInactive": 106501456,
+   "createdAt": "2026-12-07T23:06:27.563Z",
+   "updatedAt": "2026-12-07T23:06:27.563Z",
+   "archived": false
+  }
+ ],
+ "_source": "Recorded live 2026-12-07 from HubSpot developer test account 12345678 (GET /crm/v3/owners); the owner name and email are replaced with placeholders."
+}

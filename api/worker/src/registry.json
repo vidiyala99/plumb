@@ -1,0 +1,223 @@
+{
+ "generated_from": "backend/workspace (scripts/export_registry.py)",
+ "sample_now": "2026-12-07T09:30:00Z",
+ "connected": "2026-11-30T10:00:00Z",
+ "our_domain": "lintwise.example",
+ "limits": [
+  "Sample data: fictional companies on .example domains and fictional people; raw records made by workspace/synth.py.",
+  "LLM-judge verdicts in the sample come from the deterministic stub provider (rules standing in for a model); with her own key the same prompts go to the provider she picks.",
+  "Replay is exact only for rules (routing, first-touch timing). Meeting figures under a rule change are estimates: they compare fast- and slow-followed leads in the dataset, and Hot leads are both routed to the AE (faster) and likelier to meet, so the estimate overstates the effect.",
+  "Monitors and online evaluators only fire for moments after the workspace connected (2026-11-30T10:00:00Z)."
+ ],
+ "experiment_limits": [
+  "Replay is exact only for rules (routing, first-touch timing). Meeting figures under a rule change are estimates: they compare fast- and slow-followed leads in the dataset, and Hot leads are both routed to the AE (faster) and likelier to meet, so the estimate overstates the effect.",
+  "AE daily capacity is the most first emails the AE sent on one day in the dataset; overflow slips one day."
+ ],
+ "evaluators": [
+  {
+   "name": "followup_24h",
+   "version": "1",
+   "kind": "code",
+   "target": "first email we sent, or the scan / demo request when none went out in time",
+   "description": "First email to the lead within 24 h of the badge scan or demo request."
+  },
+  {
+   "name": "reply_answered",
+   "version": "1",
+   "kind": "code",
+   "target": "our answer to a reply that asked a question",
+   "description": "Our answer mentions the topic the lead asked about (keyword match on pricing, bedrock, soc 2, gitlab; questions on other topics are not graded)."
+  },
+  {
+   "name": "demo_covered_booth_pain",
+   "version": "3",
+   "kind": "llm_judge",
+   "target": "call recording of a lead with a booth note",
+   "description": "On the call, the rep spoke to the pain the booth note recorded."
+  },
+  {
+   "name": "grounded_in_inputs",
+   "version": "2",
+   "kind": "llm_judge",
+   "target": "research-agent LLM call",
+   "description": "The research agent's summary states nothing about the lead or company that its inputs do not support."
+  },
+  {
+   "name": "persona_match",
+   "version": "2",
+   "kind": "llm_judge",
+   "target": "ai-sdr LLM call",
+   "description": "The AI SDR's first-touch draft is pitched at the lead's role (leader vs hands-on engineer)."
+  }
+ ],
+ "monitors": [
+  {
+   "name": "hot_no_reply_48h",
+   "version": "1",
+   "description": "Booth rating Hot, first email sent, no reply within 48 h."
+  },
+  {
+   "name": "trial_no_touch_72h",
+   "version": "1",
+   "description": "Trial started and no email from us within 72 h."
+  },
+  {
+   "name": "no_show_not_rebooked_24h",
+   "version": "1",
+   "description": "Prospect missed the call and nothing was rebooked within 24 h."
+  }
+ ],
+ "annotation_queue": {
+  "name": "judge-review",
+  "rule": "every LLM-judge verdict on a call, plus every failed LLM-judge verdict"
+ },
+ "dataset": {
+  "name": "kubecon-2026-leads",
+  "project": "kubecon-2026",
+  "description": "KubeCon NA 2026 booth leads; outcomes known (owner rule windows)"
+ },
+ "change": {
+  "name": "route multi-scan accounts to the AE same day",
+  "rule": "when 2 or more people from one account are scanned, the AE sends the first email within 3 h of each scan",
+  "route_to": "dana.ortiz@lintwise.example",
+  "within_h": 3
+ },
+ "ae_email": "dana.ortiz@lintwise.example",
+ "rules": {
+  "push": {
+   "kind": "event_window",
+   "matches": [
+    "meeting:booked"
+   ],
+   "within_days": 14,
+   "right_if": "happened",
+   "source_of_truth": "calendar",
+   "set_by": "owner call 2, funnel-debugger-spec.md 2026-12-07"
+  },
+  "drop": {
+   "kind": "event_window",
+   "matches": [
+    "email:replied"
+   ],
+   "within_days": 30,
+   "right_if": "not_happened",
+   "source_of_truth": "gmail",
+   "set_by": "owner call 2, funnel-debugger-spec.md 2026-12-07"
+  }
+ },
+ "playground_prompts": {
+  "v1": "Write a short follow-up email to {first_name} ({title}, {company}). Our last email ({last_sent_at}): {last_subject}. They have not replied. Ask if they want a quick look.",
+  "v2": "Write a short follow-up email to {first_name} ({title}, {company}). At the booth they said: \"{booth_note}\". Our last email ({last_sent_at}) got no reply. Quote their own words, ask one question about that pain, no meeting ask."
+ },
+ "judges": {
+  "demo_covered_booth_pain": {
+   "prompt_id": "judge-demo-pain",
+   "version": "v3",
+   "template": "You grade a sales call. The booth note records the pain the prospect named at the booth. Did the rep, in their own lines, speak to that pain: say or show how we address it? Paraphrase counts, and so does answering it after the prospect raised it again. It does not count to restate the note and move on, to mention it in passing with nothing about how, to defer it to a later call, or to address a different problem that shares words or a product area with it. If the note names more than one pain, the main one must be covered. Quote the booth note and the rep line you relied on.\n\nINPUT\n{inputs}\n\nAnswer only JSON: {{\"passed\": true|false, \"rationale\": \"...\"}}"
+  },
+  "grounded_in_inputs": {
+   "prompt_id": "judge-grounded",
+   "version": "v2",
+   "template": "You check a research agent's summary of a sales lead before a rep uses it in an email. The inputs are everything the agent was given: booth_note is what this lead told our rep at our booth (at show, when given), title is the lead's title, sources are what the agent read. A source like 'careers page: 85 engineers listed' gives the company's engineer headcount; 'N open roles' gives openings.\n\nFail the summary only if it states something about the lead or their company that the inputs do not support: a name, number, date, vendor, tool, event, title or quote that is missing from the inputs or different; a field misread (for example openings read as headcount, or a date moved); something in progress stated as done; or an inference stated as fact.\n\nThese are supported and must not fail it: paraphrase and pronouns (their, the team); rounding marked with about or ~; saying we met the lead at the show or that the lead said the booth note; plainly joining two inputs about the same company (Acme runs Cursor with about 85 engineers); a hedged inference (likely, suggests) that names its grounds; a generic description of a well-known tool; advice to our rep.\n\nQuote each unsupported claim, or say there is none.\n\nINPUT\n{inputs}\n\nAnswer only JSON: {{\"passed\": true|false, \"rationale\": \"...\"}}"
+  },
+  "persona_match": {
+   "prompt_id": "judge-persona",
+   "version": "v2",
+   "template": "You check a first-touch sales email against the recipient's title. Leaders (titles with VP, Director, Head, CTO, Chief or Manager) buy for a team: the draft should pitch what their team or org gets (speed, quality, cost, risk, control) and ask about the team or org. Every other title is a hands-on engineer: the draft should pitch what changes in their own PRs, editor, terminal or CI, and ask them to try it.\n\nJudge the framing (whose outcome, and what the ask is), not the topic. Naming what the product does or catches (regressions, null checks, review comments) is fine for a leader when the payoff is the team's, and so is offering that they or their engineers can try it first. Judge the main pitch, not one clause. Fail when a leader's main pitch is personal tool use (your own workflow, editor setup, a side project), when an engineer is pitched org budgets, rollout or reporting, or when the draft pitches no one.\n\nINPUT\n{inputs}\n\nAnswer only JSON: {{\"passed\": true|false, \"rationale\": \"...\"}}"
+  }
+ },
+ "review_rule": {
+  "kind": "review",
+  "text": "right if the workspace owner marks the verdict right in the annotation queue",
+  "set_by": "sample workspace; annotation clicks are the graders' ground truth"
+ },
+ "stall_rule": {
+  "kind": "review",
+  "text": "the stall it named was the step that moved leads once fixed",
+  "set_by": "prototype copy (Traces view); no owner rule yet"
+ },
+ "lag_s": 600,
+ "topics": [
+  "pricing",
+  "bedrock",
+  "soc 2",
+  "gitlab"
+ ],
+ "pain_words": [
+  "noise",
+  "spend",
+  "repeat",
+  "self-host",
+  "router"
+ ],
+ "leader_words": [
+  "VP",
+  "Director",
+  "Head",
+  "CTO",
+  "Manager"
+ ],
+ "stages": [
+  "entered",
+  "email",
+  "reply",
+  "meeting",
+  "deal"
+ ],
+ "stage_of": {
+  "email:sent": "email",
+  "email:replied": "reply",
+  "meeting:booked": "meeting",
+  "crm:deal_created": "deal"
+ },
+ "stall_after_h": 48,
+ "outcomes": [
+  "meeting_14d",
+  "replied_30d",
+  "no_first_email",
+  "stalled_first_email",
+  "moving"
+ ],
+ "deal_stages": [
+  "appointmentscheduled",
+  "qualifiedtobuy",
+  "presentationscheduled",
+  "decisionmakerboughtin",
+  "contractsent",
+  "closedwon",
+  "closedlost"
+ ],
+ "deal_outcomes": [
+  "won",
+  "lost",
+  "open"
+ ],
+ "free_mail": [
+  "gmail.com",
+  "googlemail.com",
+  "outlook.com",
+  "hotmail.com",
+  "live.com",
+  "msn.com",
+  "yahoo.com",
+  "ymail.com",
+  "icloud.com",
+  "me.com",
+  "mac.com",
+  "aol.com",
+  "proton.me",
+  "protonmail.com",
+  "pm.me",
+  "gmx.com",
+  "gmx.de",
+  "mail.com",
+  "zoho.com",
+  "yandex.com",
+  "yandex.ru",
+  "qq.com",
+  "163.com",
+  "126.com",
+  "hey.com",
+  "fastmail.com"
+ ]
+}

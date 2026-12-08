@@ -1,0 +1,35 @@
+{
+ "_source": "Shapes copied from the developers.hubspot.com reference examples (CRM v3 objects with propertiesWithHistory and embedded associations, owners, engagements), values invented. NOT recorded from a live portal: api/HUBSPOT.md, owner step.",
+ "results": [
+  {
+   "id": "81001",
+   "email": "ae.one@lintwise-ai.example",
+   "firstName": "Avery",
+   "lastName": "One",
+   "userId": 9123,
+   "type": "PERSON",
+   "archived": false,
+   "createdAt": "2025-02-01T10:00:00.000Z",
+   "updatedAt": "2025-02-01T10:00:00.000Z",
+   "teams": [
+    {
+     "id": "1",
+     "name": "AE",
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "81002",
+   "email": "sdr.two@lintwise-ai.example",
+   "firstName": "Sam",
+   "lastName": "Two",
+   "userId": 9124,
+   "type": "PERSON",
+   "archived": false,
+   "createdAt": "2025-02-01T10:00:00.000Z",
+   "updatedAt": "2025-02-01T10:00:00.000Z",
+   "teams": []
+  }
+ ]
+}

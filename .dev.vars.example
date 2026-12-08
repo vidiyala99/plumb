@@ -1,0 +1,7 @@
+# Secrets for the "main" workspace. The Deploy to Cloudflare button asks for each one.
+# TOKEN_MAIN: any long random string (openssl rand -hex 32). It is the password for the API and the portal.
+TOKEN_MAIN=
+# TRACE_KEY_MAIN: another long random string. Keep it: it signs trace ids and seals your HubSpot token.
+TRACE_KEY_MAIN=
+# JUDGE_KEY_MAIN: optional. An Anthropic, OpenAI or OpenAI-compatible key for the background LLM judge.
+JUDGE_KEY_MAIN=

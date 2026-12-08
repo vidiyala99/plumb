@@ -1,0 +1,61 @@
+{
+ "results": [
+  {
+   "id": "435234674371",
+   "properties": {
+    "hs_createdate": "2026-12-07T20:06:24.224Z",
+    "hs_email_direction": "EMAIL",
+    "hs_email_headers": null,
+    "hs_email_subject": "(Sample email) Hello there",
+    "hs_email_text": null,
+    "hs_lastmodifieddate": "2026-12-07T23:06:24.929Z",
+    "hs_object_id": "435234674371",
+    "hs_timestamp": "2026-12-07T20:06:24.224Z",
+    "hubspot_owner_id": null
+   },
+   "createdAt": "2026-12-07T20:06:24.224Z",
+   "updatedAt": "2026-12-07T23:06:24.929Z",
+   "archived": false,
+   "url": "https://app-na2.hubspot.com/contacts/12345678/objects/0-49?filters=%5B%7B%22property%22%3A%22hs_object_id%22%2C%22operator%22%3A%22EQ%22%2C%22value%22%3A%22435234674371%22%7D%5D",
+   "associations": {
+    "contacts": {
+     "results": [
+      {
+       "id": "615133819591",
+       "type": "email_to_contact"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "435236710115",
+   "properties": {
+    "hs_createdate": "2026-12-05T23:06:23.896Z",
+    "hs_email_direction": "EMAIL",
+    "hs_email_headers": null,
+    "hs_email_subject": "(Sample email) Hello there",
+    "hs_email_text": null,
+    "hs_lastmodifieddate": "2026-12-07T23:06:24.737Z",
+    "hs_object_id": "435236710115",
+    "hs_timestamp": "2026-12-05T23:06:23.896Z",
+    "hubspot_owner_id": null
+   },
+   "createdAt": "2026-12-05T23:06:23.896Z",
+   "updatedAt": "2026-12-07T23:06:24.737Z",
+   "archived": false,
+   "url": "https://app-na2.hubspot.com/contacts/12345678/objects/0-49?filters=%5B%7B%22property%22%3A%22hs_object_id%22%2C%22operator%22%3A%22EQ%22%2C%22value%22%3A%22435236710115%22%7D%5D",
+   "associations": {
+    "contacts": {
+     "results": [
+      {
+       "id": "615115826885",
+       "type": "email_to_contact"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "_source": "Recorded live 2026-12-07 from HubSpot developer test account 12345678 (HubSpot sample records plus one deal the owner added), with the query the Worker sends."
+}

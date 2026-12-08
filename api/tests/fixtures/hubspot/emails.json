@@ -1,0 +1,57 @@
+{
+ "_source": "Shapes copied from the developers.hubspot.com reference examples (CRM v3 objects with propertiesWithHistory and embedded associations, owners, engagements), values invented. NOT recorded from a live portal: api/HUBSPOT.md, owner step.",
+ "results": [
+  {
+   "id": "901",
+   "properties": {
+    "hs_object_id": "901",
+    "hs_createdate": "2026-11-03T09:30:00.000Z",
+    "hs_timestamp": "2026-11-03T09:30:00.000Z",
+    "hs_email_direction": "EMAIL",
+    "hs_email_subject": "Review noise at Northwind",
+    "hs_email_text": "Hi Priya, saw your post on review noise. Worth a look?",
+    "hs_email_headers": "{\"from\":{\"email\":\"sdr.two@lintwise-ai.example\"},\"to\":[{\"email\":\"priya.rao@northwind-labs.example\"}]}",
+    "hubspot_owner_id": "81002"
+   },
+   "createdAt": "2026-11-03T09:30:00.000Z",
+   "updatedAt": "2026-11-03T09:30:00.000Z",
+   "archived": false,
+   "associations": {
+    "contacts": {
+     "results": [
+      {
+       "id": "501",
+       "type": "email_to_contact"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "902",
+   "properties": {
+    "hs_object_id": "902",
+    "hs_createdate": "2026-11-24T16:00:00.000Z",
+    "hs_timestamp": "1764000000000",
+    "hs_email_direction": "INCOMING_EMAIL",
+    "hs_email_subject": "Re: Review noise at Northwind",
+    "hs_email_text": "",
+    "hs_email_headers": null,
+    "hubspot_owner_id": null
+   },
+   "createdAt": "2026-11-24T16:00:00.000Z",
+   "updatedAt": "2026-11-24T16:00:00.000Z",
+   "archived": false,
+   "associations": {
+    "contacts": {
+     "results": [
+      {
+       "id": "501",
+       "type": "email_to_contact"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

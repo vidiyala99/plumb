@@ -1,0 +1,50 @@
+{
+ "_source": "Shapes copied from the developers.hubspot.com reference examples (CRM v3 objects with propertiesWithHistory and embedded associations, owners, engagements), values invented. NOT recorded from a live portal: api/HUBSPOT.md, owner step.",
+ "results": [
+  {
+   "id": "951",
+   "properties": {
+    "hs_object_id": "951",
+    "hs_createdate": "2026-11-18T14:00:00.000Z",
+    "hs_timestamp": "2026-11-18T14:00:00.000Z",
+    "hs_meeting_title": "Quarry intro",
+    "hs_meeting_start_time": "2026-11-19T17:00:00Z",
+    "hs_meeting_outcome": "SCHEDULED",
+    "hubspot_owner_id": "81001"
+   },
+   "createdAt": "2026-11-18T14:00:00.000Z",
+   "updatedAt": "2026-11-18T14:00:00.000Z",
+   "archived": false,
+   "associations": {
+    "contacts": {
+     "results": [
+      {
+       "id": "504",
+       "type": "meeting_to_contact"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "952",
+   "properties": {
+    "hs_object_id": "952",
+    "hs_createdate": "2026-11-26T14:00:00.000Z",
+    "hs_timestamp": "2026-11-26T14:00:00.000Z",
+    "hs_meeting_title": null,
+    "hs_meeting_start_time": null,
+    "hs_meeting_outcome": "CANCELED",
+    "hubspot_owner_id": null
+   },
+   "createdAt": "2026-11-26T14:00:00.000Z",
+   "updatedAt": "2026-11-26T14:00:00.000Z",
+   "archived": false,
+   "associations": {
+    "contacts": {
+     "results": []
+    }
+   }
+  }
+ ]
+}

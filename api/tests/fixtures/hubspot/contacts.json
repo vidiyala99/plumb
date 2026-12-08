@@ -1,0 +1,191 @@
+{
+ "_source": "Shapes copied from the developers.hubspot.com reference examples (CRM v3 objects with propertiesWithHistory and embedded associations, owners, engagements), values invented. NOT recorded from a live portal: api/HUBSPOT.md, owner step. Contacts 505-506: free-mail leads (505 associated with HubSpot company 601, 506 with none) for the account-trace free-mail rule.",
+ "results": [
+  {
+   "id": "501",
+   "properties": {
+    "hs_object_id": "501",
+    "createdate": "2026-11-02T15:04:05.123Z",
+    "lastmodifieddate": "2026-11-02T15:04:05.123Z",
+    "email": "Priya.Rao@Northwind-Labs.example",
+    "firstname": "Priya",
+    "lastname": "Rao",
+    "jobtitle": "Head of Platform",
+    "company": "Northwind Labs",
+    "hubspot_owner_id": "81002",
+    "lead_campaign": null,
+    "lifecyclestage": "lead",
+    "hs_lead_status": "NEW"
+   },
+   "createdAt": "2026-11-02T15:04:05.123Z",
+   "updatedAt": "2026-11-02T15:04:05.123Z",
+   "archived": false,
+   "propertiesWithHistory": {
+    "lifecyclestage": [
+     {
+      "value": "subscriber",
+      "timestamp": "2026-11-02T15:04:05.123Z",
+      "sourceType": "FORM",
+      "sourceId": "userId:9123",
+      "sourceLabel": null,
+      "updatedByUserId": 9123
+     },
+     {
+      "value": "lead",
+      "timestamp": "2026-11-03T09:00:00.456Z",
+      "sourceType": "CRM_UI",
+      "sourceId": "userId:9123",
+      "sourceLabel": null,
+      "updatedByUserId": 9123
+     }
+    ],
+    "hs_lead_status": [
+     {
+      "value": "NEW",
+      "timestamp": "2026-11-03T09:00:00.456Z",
+      "sourceType": "CRM_UI",
+      "sourceId": "userId:9123",
+      "sourceLabel": null,
+      "updatedByUserId": 9123
+     }
+    ]
+   }
+  },
+  {
+   "id": "502",
+   "properties": {
+    "hs_object_id": "502",
+    "createdate": "2026-11-10T08:00:00.000Z",
+    "lastmodifieddate": "2026-11-10T08:00:00.000Z",
+    "email": "omar@tidewater.example",
+    "firstname": "Omar",
+    "lastname": null,
+    "jobtitle": null,
+    "company": "Tidewater",
+    "hubspot_owner_id": null,
+    "lifecyclestage": "subscriber"
+   },
+   "createdAt": "2026-11-10T08:00:00.000Z",
+   "updatedAt": "2026-11-10T08:00:00.000Z",
+   "archived": false,
+   "propertiesWithHistory": {
+    "lifecyclestage": [
+     {
+      "value": "subscriber",
+      "timestamp": "2026-11-10T08:00:00.000Z",
+      "sourceType": "IMPORT",
+      "sourceId": "userId:9123",
+      "sourceLabel": null,
+      "updatedByUserId": 9123
+     }
+    ]
+   }
+  },
+  {
+   "id": "503",
+   "properties": {
+    "hs_object_id": "503",
+    "createdate": "2026-11-12T12:30:00.000Z",
+    "lastmodifieddate": "2026-11-12T12:30:00.000Z",
+    "email": null,
+    "firstname": "No",
+    "lastname": "Email",
+    "jobtitle": "CTO",
+    "company": "Ghost Co",
+    "hubspot_owner_id": "81001",
+    "lifecyclestage": "lead"
+   },
+   "createdAt": "2026-11-12T12:30:00.000Z",
+   "updatedAt": "2026-11-12T12:30:00.000Z",
+   "archived": false,
+   "propertiesWithHistory": {
+    "lifecyclestage": [],
+    "hs_lead_status": []
+   }
+  },
+  {
+   "id": "504",
+   "properties": {
+    "hs_object_id": "504",
+    "createdate": "2026-11-15T17:45:10.999Z",
+    "lastmodifieddate": "2026-11-15T17:45:10.999Z",
+    "email": "lena@quarry.example",
+    "firstname": "Lena",
+    "lastname": "Kraus",
+    "jobtitle": "VP Eng",
+    "company": "Quarry",
+    "hubspot_owner_id": "81001",
+    "lifecyclestage": "opportunity"
+   },
+   "createdAt": "2026-11-15T17:45:10.999Z",
+   "updatedAt": "2026-11-15T17:45:10.999Z",
+   "archived": false,
+   "propertiesWithHistory": {
+    "lifecyclestage": [
+     {
+      "value": "lead",
+      "timestamp": "2026-11-15T17:45:10.999Z",
+      "sourceType": "CRM_UI",
+      "sourceId": "userId:9123",
+      "sourceLabel": null,
+      "updatedByUserId": 9123
+     },
+     {
+      "value": "opportunity",
+      "timestamp": "2026-11-20T10:00:00.000Z",
+      "sourceType": "CRM_UI",
+      "sourceId": "userId:9123",
+      "sourceLabel": null,
+      "updatedByUserId": 9123
+     }
+    ]
+   }
+  },
+  {
+   "id": "505",
+   "properties": {
+    "hs_object_id": "505",
+    "createdate": "2026-11-10T08:00:00.000Z",
+    "lastmodifieddate": "2026-11-10T08:00:00.000Z",
+    "email": "sam.okafor@gmail.com",
+    "firstname": "Sam",
+    "lastname": "Okafor",
+    "jobtitle": null,
+    "company": "Brightline Tools",
+    "hubspot_owner_id": null,
+    "lifecyclestage": "subscriber"
+   },
+   "createdAt": "2026-11-10T08:00:00.000Z",
+   "updatedAt": "2026-11-10T08:00:00.000Z",
+   "archived": false,
+   "associations": {
+    "companies": {
+     "results": [
+      {
+       "id": "601",
+       "type": "contact_to_company"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "506",
+   "properties": {
+    "hs_object_id": "506",
+    "createdate": "2026-11-10T08:00:00.000Z",
+    "lastmodifieddate": "2026-11-10T08:00:00.000Z",
+    "email": "kim.lee@gmail.com",
+    "firstname": "Kim",
+    "lastname": "Lee",
+    "jobtitle": null,
+    "company": null,
+    "hubspot_owner_id": null,
+    "lifecyclestage": "subscriber"
+   },
+   "createdAt": "2026-11-10T08:00:00.000Z",
+   "updatedAt": "2026-11-10T08:00:00.000Z",
+   "archived": false
+  }
+ ]
+}

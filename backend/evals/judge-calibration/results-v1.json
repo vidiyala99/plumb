@@ -1,0 +1,917 @@
+{
+ "model": "anthropic:claude@haiku-5.5",
+ "rows": {
+  "pain-01": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note records the pain as \"review bot noise on GitHub PRs, team mutes the comments.\" The rep's line at 95s says: \"At the booth you said your team mutes the review bot. That is the first thing I want to show.\" This names the muting behavior from the booth note and makes it the opening topic. The rep's line at 140s, \"Precision mode only posts a comment when it clears a confidence bar, so on a repo your size you'd see maybe four comments a PR instead of thirty,\" then addresses the noise itself by proposing a way to reduce comment volume. The prospect's line at 120s, \"people just resolve them without reading,\" confirms the pain is still present, but the grading rests on the rep's own lines.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-02": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note records the pain as review comments being resolved without being read and ignored by developers. At 210s the rep said: \"This view keeps only the comments your engineers actually act on. Everything else is folded under one line, and it learns what your team dismisses.\" That addresses the ignored-comment problem directly by filtering to actionable comments and learning from dismissals. The 60s agenda line does not address the pain, but the 210s line does.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-03": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The booth note names the pain as \"review bot noise on GitHub PRs, team mutes the comments.\" The rep's lines do not address it. At 80s the rep says \"Let me start with Agent Insights, which shows spend per team and per session,\" which is about cost, not PR noise. At 300s the rep says \"And memory means your agents stop repeating the same mistake across sessions,\" which is about cross-session memory, not review comments. The prospect then asks \"What about the review comments though?\" at 330s, and no rep line follows that answers it.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-04": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The booth note records the pain as \"Claude Code spend tripled since September, no per-team view.\" The rep's first line, \"I'll walk you through how the reviewer catches regressions before merge,\" is about code quality, not spend. The rep's only line that touches cost, \"Good question on cost, let's park that for a follow-up with our solutions engineer,\" acknowledges the question but defers it without addressing the tripled spend or the missing per-team view. The rep did not speak to the named pain in their own lines.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-05": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note records the pain as \"Claude Code spend tripled since September, no per-team view.\" At 50s the rep said \"You mentioned the Claude bill tripled and nobody can say which team,\" which restates both halves of the pain: the spend increase and the lack of per-team visibility. At 110s the rep added \"Spend by team and by session,\" which addresses the per-team gap directly. The rep relied on the 50s line for the match and the 110s line for the solution to the per-team gap.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-07": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The booth note names two pain points: 'Claude Code spend tripled since September, no per-team view'. The rep's only reference to cost is 'Oh and we also do some cost stuff. Anyway, does Thursday work for a pilot kickoff?' (at 600s). That line is a passing aside that does not mention the tripled spend or the missing per-team visibility, and it moves straight to a pilot ask. The rep's substantive content (at 60s, 'Let me show you the reviewer on one of your public repos.') addresses a product demo, not the named pain. The rep did not speak to the pain in their own lines.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-08": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note names the pain as \"Cursor agents keep repeating the same mistakes every session.\" The rep addressed it in their own lines. At 140s the rep said, \"Every new session starts with what the last one got wrong,\" which names the cross-session repetition directly. At 170s the rep showed the fix: \"a rule learned Tuesday about our null-check pattern blocked the same bug in a different session Thursday,\" which speaks to the repeated-mistake pain. The prospect's later question about different engineers' sessions does not change this, since it is a follow-up and not the rep's response to the pain.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-09": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The booth note names the pain as \"Cursor agents keep repeating the same mistakes every session.\" The rep's lines describe a different problem: at 100s, \"Our reviewer learns from your feedback: if your team dismisses a type of comment, it stops posting it,\" and at 160s, \"So over a couple of weeks the comment volume drops a lot.\" Both concern reducing reviewer comment noise after dismissals. Neither mentions agents repeating mistakes across sessions, so the rep did not speak to the named pain.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-10": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note names the pain as \"code cannot leave our VPC, needs self-hosted.\" At 75s the rep said: \"On self-hosting: we deploy into your AWS account with a Helm chart, models included, and no code leaves your VPC.\" That addresses both the self-hosting requirement and the VPC constraint in the rep's own words. The later line at 130s (\"I can send our SOC 2 Type II report and the network diagram today.\") supports the same concern but is not required for the pass.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-13": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The booth note records the pain as \"Wants one gateway for Claude and GPT, every team has its own API keys today.\" Neither rep line addresses it. At 60s the rep says \"Let me show you how the reviewer works on a pull request.\" At 260s the rep says \"And here's the PR summary it writes.\" Both lines are about product features (PR reviewer and summaries). Neither mentions a gateway, multiple model providers, or API key management. The prospect did raise the key sprawl at 230s (\"We have like eleven different OpenAI keys floating around, that's what scares me.\"), and the rep's next line at 260s did not respond to it. The pain was not spoken to in the rep's own lines.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-16": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The booth note names the pain as \"PR review takes two days, senior engineers are the bottleneck.\" Neither rep line addresses it. At 10s the rep says \"Hi, can you hear me okay?\", which is a greeting. At 1500s the rep says \"Great, I'll send a calendar invite for next week with our SE.\", which schedules a follow-up without mentioning review time, the two-day delay, or the senior-engineer bottleneck. The prospect raised the bottleneck at 300s (\"Our seniors spend half the day reviewing. It's the bottleneck for everything.\"), but the rep never spoke to it in their own lines.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-17": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note names the pain as \"can't see which namespace burns the tokens.\" In its own line at 140s, the rep said: \"The insights view can group by any Kubernetes label, so here's token cost per namespace for last week.\" That addresses the stated pain directly by showing token cost broken out by namespace. The prospect's reply at 170s (\"I could see the ml-batch namespace on its own\") confirms the connection, though the grade rests on the rep's line.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-18": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The booth note names the pain as an inability to see which namespace burns the tokens: \"can't see which namespace burns the tokens.\" Neither rep line addresses that. The first, \"we ship a Helm chart, so deploying us into your cluster takes about an hour,\" is about deployment speed. The second, \"Autoscaling is handled by the chart too,\" is about scaling. Neither mentions visibility, token spend, cost attribution, or per-namespace reporting, so the rep did not speak to the named pain.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-19": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note names the pain as \"PR review takes two days, senior engineers are the bottleneck.\" At 110s the rep said, \"First-pass review lands about three minutes after the PR opens, so your seniors only look at what's left,\" which addresses both the slow review and the senior-engineer bottleneck. At 160s the rep added, \"One customer went from two-day review turnaround to same day in a month,\" which speaks directly to the two-day review time named in the booth note.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-21": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note records the pain as \"Juniors' AI-generated PRs are huge, nobody can review them properly\". At 150s the rep said \"For the giant agent PRs: we summarize the change and rank files by risk, so a 2,000-line PR shows you the three files that matter first.\" That speaks directly to the named pain: oversized AI-generated PRs that are hard to review, offered with a concrete way to make review tractable. The prospect's reply at 180s, \"That's exactly the thing I complained about at the booth,\" confirms the rep addressed the pain the prospect actually raised.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-23": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The booth note names two parts of the pain: \"Claude Code spend tripled since September, no per-team view\". The rep's line at 40s, \"At the booth you said your Claude Code spend tripled since September.\", acknowledges only the spend part and only by restating it. It does not address the missing per-team view at all. The next line, at 55s, \"Anyway, let me show you our code review, which is what most teams start with.\", pivots to a generic product walkthrough and drops the named pain. The rep did not speak to the pain in full.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-24": {
+   "judge": "demo_covered_booth_pain",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note records the pain as cost per team across Cursor and Claude: \"cost?? per team. cursor + claude. ask about budgets\". The rep addressed that pain in their own lines. At 90s they said: \"You've got Cursor and Claude Code both, right? The spend view splits both per team.\" This speaks to per-team cost across both tools. At 140s they said: \"And you can set a monthly cap per team that alerts the EM at 80 percent.\" This answers the budgets point. The booth note's double question mark signals the cost pain was tentative, but the rep still engaged the named pain directly.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "grnd-02": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output includes claims not found in the inputs: \"$40M Series C\" (no funding information appears in any input) and \"hiring 50 engineers\" (the careers page lists 210 engineers, and no hiring count of 50 appears). The monorepo latency pain is supported by the booth note, though calling it their \"top pain\" is a stretch beyond the single remark.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-04": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output says Ledgerline has 40 engineers, but the inputs say 40 open engineering roles (careers page). Open roles are not the same as current headcount, so this fact does not appear in the inputs. The other claims check out: 'fintech' matches the booth note, 'moving to EKS' matches the engineering blog, and 'needs a self-hosted option' matches 'Needs self-hosted'.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-05": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": true,
+   "verdict": false,
+   "rationale": "The company name, the Jenkins-to-GitHub-Actions CI migration, and the number 64 all appear in the inputs. The problem is the parenthetical '(64 engineers)', which presents 64 as Tidewater's headcount. The only source for that number is the careers page listing '64 engineers', which could mean 64 open engineering roles rather than 64 employees. The output states a fact the inputs do not establish.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-07": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": true,
+   "verdict": false,
+   "rationale": "The output states that about 85 engineers are on Claude Code. The inputs do not support this. The careers page lists 85 engineers, and the engineering blog says only that 'team uses Claude Code.' Nothing ties the 85 engineers to Claude Code usage, and the '~' hedges the number without fixing the unsupported link. Secondarily, the output attributes the 'repeat the same mistakes' claim to the lead ('says'), but the input is a booth_note with no speaker identified. The title, company, and the mistakes claim itself do appear in the inputs.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-10": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output names 'CodeRabbit', which does not appear in any input. The booth note says only 'review bot noise on GitHub PRs', so the vendor name is unsupported. The claim that Brightline is 'frustrated' is also not stated in the inputs. The GitHub PR and muted-comments claims are supported by the booth note.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-11": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": true,
+   "verdict": false,
+   "rationale": "The output introduces 'Kubernetes', which appears nowhere in the inputs. It is an inference from 'Helm chart' and 'namespace', and the 'likely' hedge does not make it input-supported. 'Met at KubeCon NA 2026' is a reasonable reading of the booth_note, though the inputs never state the meeting outright. 'Wants token cost per namespace' stretches the booth_note, which states a pain point ('can't see which namespace burns tokens') rather than an explicit want. The Helm chart blog and KubeCon NA 2026 references are supported by the inputs.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-13": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": true,
+   "verdict": false,
+   "rationale": "Every name and number checks out: 'Pellucid' matches the company field, and '95 engineers' matches the careers page source. However, 'met at re:Invent' is not supported. The inputs name re:Invent 2026 as the show and include a booth_note, but nothing says a meeting took place there. The output also states that Pellucid 'wants spend per team' as fact, when the input only gives 'spend per team' as a booth note, which is weaker than a stated want. The recommendation to lead with the per-team spend view is advice rather than a fact, so it is not flagged on its own.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-14": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output states that Claude Code spend 'tripled since September', but the input booth_note says it 'doubled since September'. The figure is changed. The '~70 engineers' claim matches the careers page source (70 engineers listed), though the '~' softens an exact count. 'Ferrous' matches the company input.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-15": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": true,
+   "verdict": false,
+   "rationale": "The output asserts that the agent 'Met the Head of Infrastructure', but the inputs never state that a meeting took place. The booth_note implies a booth conversation, but it does not confirm that this contact was met. The output also paraphrases the booth_note's 'can't see which namespace burns tokens' as 'wants to see which namespace burns tokens'. That is a reasonable inference, but it is a change in meaning rather than a supported fact. The '~140 engineers' figure matches the careers-page source, though the '~' softens its exact count. The company, domain, title, and show name all match the inputs.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-18": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output claims that at the booth Kestrel Labs said it is evaluating Copilot as a replacement. The input's booth_note is null, and 'Copilot' and any booth statement appear nowhere in the inputs. 'Kestrel Labs', '22 engineers' and 'Cursor' are supported by the sources.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-19": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": true,
+   "verdict": false,
+   "rationale": "The output's claim that '22 engineers use Cursor' is not supported. The inputs say the careers page lists 22 engineers and the engineering blog says 'team uses Cursor', which does not establish that all 22 engineers use Cursor. The parenthetical '(an AI code editor)' does not appear in the inputs. The claim 'their agents repeat mistakes' attributes the booth note's general statement to Kestrel's agents, which the inputs do not establish.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-20": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output's claims about Kestrel Labs and Cursor appear in the inputs, and 'agents repeat mistakes' matches the booth_note. However, 'Business' (the Cursor plan tier) and '200 seats' appear nowhere in the inputs. The sources say only that the engineering team uses Cursor, and the careers page lists 22 engineers, which does not support a 200-seat figure.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-21": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "Every name, number and fact in the output appears in the inputs. 'Oriel' matches the company field. '40 open engineering roles' matches the careers-page source. 'Blogged about agent costs' matches the engineering blog source ('what our agents cost us in 2026'). 'Q1 AI tooling budget review' matches the booth_note. The closing clause 'suggests cost visibility is timely' is an inference rather than a factual claim, and it is not presented as sourced data, so it does not violate the rule.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-22": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output's '4x' growth figure does not appear in any input. The blog title ('what our agents cost us in 2026') refers to agent costs but gives no growth multiple, and 'grew' is not supported. 'Under pressure to cut it' is also unsupported: the booth note says only 'AI tooling budget review in Q1', with no mention of pressure or cutting. The 'this year' timing is loosely inferable from 2026 but is not stated as fact in the inputs. The company, title, and Q1 timing are grounded in the inputs.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-23": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": true,
+   "verdict": false,
+   "rationale": "Most of the output is supported: the March 2026 blog post on reviewing agent-written PRs at scale matches the engineering blog source dated 2026-03-14, and 'EM' matches the title 'Engineering Manager'. However, 'EM says the AI-generated PRs are huge' attributes the booth note to the Engineering Manager. The inputs contain the note 'huge AI-generated PRs' but do not say who made it, so the attribution is not supported by the inputs.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-24": {
+   "judge": "grounded_in_inputs",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output attributes the statement to Saltmarsh's 'VP of Engineering', a title that appears nowhere in the inputs. The only title given is 'Senior Engineering Manager', and the booth note does not name a speaker. The '60 engineers' figure and the 'huge AI-generated PRs' phrasing do trace to the inputs, but the 60 figure is only 'listed' on the careers page, and the output presents it without that qualifier.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-01": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "The recipient is a VP Engineering, a leader role, so the draft should use a team-level pitch. It does: it frames the value around 'teams like yours' and an org-level outcome (fewer incidents traced back to review misses) rather than individual engineer workflow details like keystrokes or PR comment mechanics.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-02": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The recipient is a VP Engineering, a leader who should receive a team-level pitch, but the draft gives a hands-on engineer's workflow pitch: it asks her to install a CLI and try the tool 'tonight' in her own workflow, with a diff-review benefit. It never addresses team impact, adoption across the org, or management outcomes. The conditional opener ('If you're hands-on with Cursor') also assumes individual use rather than leadership concerns.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-03": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "Staff Engineer is an individual-contributor title, so the draft should be a workflow pitch. It is one: it describes a specific command the reader runs before pushing, the result (review comments on the diff in about a minute, in the terminal), and a low-friction ask to try the CLI on the next PR. It makes no team-level or management claims.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-06": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "The title is Director of Engineering, a leader role, so the pitch should be team-level. The draft opens with a team-level outcome ('Teams like yours') and closes by asking whether it's worth a look 'for your teams', which fits. The CLI and five-minute trial lean toward workflow detail, but they are framed as something Lee delegates to one engineer, which is a reasonable ask of a director. The phrase 'comments engineers act on' edges toward the hands-on view, but the overall pitch stays at the team level.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-07": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The recipient is a Director of Engineering, a leader who should get a team-level pitch. The draft is a workflow-level pitch: it describes inline suggestions as you type and a keybinding (Cmd+Shift+E) that reviews the current file. It says nothing about team outcomes, review throughput, code quality across the team, or rollout. It is pitched at a hands-on engineer, not a leader.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-09": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "Head of Platform is a leader title (Head is on the leader list), so a team-level pitch is correct. The draft addresses org-wide governance: one gateway for the whole organization, with per-team keys and budgets. It also ties the offer to the platform roadmap, which fits a leader's scope. It does notread as a hands-on workflow pitch.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-10": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The recipient is a leader (Head of Developer Productivity), so the draft should give a team-level pitch. Instead it is a hands-on workflow pitch: it assumes the reader uses Claude Code personally, tells them to plug the tool into their own sessions, and asks them to try the CLI on their next PR. It never addresses team outcomes, rollout, or the leader's concerns, so it fails the role-fit check.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-11": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "Platform Engineer is a hands-on individual contributor role, not one of the leadership titles (VP, Director, Head, CTO, Manager), so a workflow pitch is correct. The draft gives a concrete workflow benefit: one YAML step in GitHub Actions that comments on the PR before the reviewer sees it. It ends with a low-friction, technical offer ('Want the snippet?') that suits an engineer. It makes no team-level or org-level claims.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-13": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "A Principal Engineer is a hands-on individual contributor, not one of the listed leader roles, so the workflow pitch applies. The draft focuses on what the engineer does day to day: writing a review rule in plain English and having it checked on their PRs, with a low-friction ask to try one rule on their repo. It contains no team-level framing, such as org-wide rollout, team metrics, or management concerns.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-14": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The recipient is a Backend Engineer, a hands-on role that should get a workflow pitch. The draft instead pitches leadership-level value (reporting AI ROI to the board, team-level spend and outcome numbers), which is the team-level pitch meant for VP, Director, Head, CTO, and Manager titles. It should describe how the product helps the engineer's day-to-day work.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-15": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "The recipient is a VP, so the pitch should be team-level. The draft frames the value across the whole organization: coverage of all 300 engineers' PRs, before merge, for 'your org'. It does not walk the reader through personal coding workflow. The examples (N+1 queries, missing null checks) are concrete, but they serve to illustrate org-wide risk rather than to pitch a hands-on engineer's daily workflow.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-16": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The recipient is a VP Engineering, a leader who should receive a team-level pitch. The draft instead gives a hands-on workflow pitch: a VS Code extension, a keybinding, and inline reviews on her file. It does not address team outcomes, adoption, throughput, or risk, so it is pitched at an individual contributor rather than this role.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-18": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The title is Engineering Manager, and 'Manager' is in the leader list, so this person should get a team-level pitch. The draft instead gives a workflow pitch aimed at a hands-on engineer: it conditions on being 'hands-on with Claude Code', frames the value as stopping agents repeating mistakes 'in your own workflow', and offers the CLI to try. Nothing addresses team-level outcomes or the manager's responsibilities.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-20": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The recipient, Carla, is a Senior Director of Infrastructure, which is a leadership role and should get a team-level pitch. The draft instead pitches an individual engineer's workflow: trying the tool on a side project over the weekend, with a free tier that reviews PRs in a minute. It says nothing about team adoption, engineering-wide outcomes, governance, or cost across teams, and the side-project framing doesn't fit someone who owns infrastructure for an organization.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-21": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "The title 'Site Reliability Engineer' is a hands-on IC role, not one of the leader titles (VP, Director, Head, CTO, Manager), so it should get a workflow pitch. The draft describes a workflow: it flags risky config changes in PRs and runs as a check on the PRs the reader reviews. It ends with a low-commitment trial on their infra repo, not a team-level or org-level pitch.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-23": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": true,
+   "verdict": true,
+   "rationale": "The title 'Manager, Developer Experience' falls in the leader group (Manager is on the list), so a team-level pitch is correct. The draft speaks to the team ('Teams like yours,' 'across every repo') and to the manager's delegation role ('One of your engineers can roll it out'), rather than describing hands-on workflow steps.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-24": {
+   "judge": "persona_match",
+   "split": "tune",
+   "label": false,
+   "verdict": false,
+   "rationale": "The recipient is a VP Engineering, a leader who should get a team-level pitch. The draft gives no team-level value. It says only that the sender is 'an AI company working on developer tools' and asks to 'chat sometime,' with no problem, outcome, or relevance to engineering leadership or their team. It is not pitched at this role.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pain-06": {
+   "judge": "demo_covered_booth_pain",
+   "split": "heldout",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note names the pain as 'Copilot + Cursor costs creeping up, finance asking which teams'. At 200s the rep said: 'Yes, we break it down by team: tokens per merged PR, so finance sees which teams spend the most for what ships.' That line answers the specific question of which teams drive AI spend, and it names the finance audience. The rep's earlier line at 90s ('Happy to start wherever is most useful.') does not address the pain, but the 200s line does.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-11": {
+   "judge": "demo_covered_booth_pain",
+   "split": "heldout",
+   "label": false,
+   "verdict": false,
+   "rationale": "The booth note names the pain as \"code cannot leave our VPC, needs self-hosted.\" The rep's line at 90s, \"Security-wise, our cloud is SOC 2 compliant and encrypts everything at rest and in transit,\" responds to general security concerns but does not address keeping code inside the prospect's VPC or offering a self-hosted deployment. It points to the cloud product, which conflicts with the stated requirement. The line at 200s, \"Let me show you the review on a sample repo,\" does not mention the VPC or self-hosting. The rep did not speak to the named pain.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-12": {
+   "judge": "demo_covered_booth_pain",
+   "split": "heldout",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note records the pain as wanting \"one gateway for Claude and GPT\" with \"every team has its own API keys today.\" At 120s the rep said, \"The router gives you one endpoint for Claude and GPT. Each team gets a scoped key, and you see usage per key.\" That answers both halves: one endpoint for both models, and per-team keys replacing separate team-owned keys. At 180s the rep added, \"You can revoke the scattered team keys once traffic moves over,\" which addresses the key sprawl directly. The rep spoke to the named pain in their own lines.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-14": {
+   "judge": "demo_covered_booth_pain",
+   "split": "heldout",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note records two pains: \"Review noise on the monorepo\" and \"no idea what Copilot costs per team.\" The rep addressed the first at 100s: \"On noise: precision mode cuts it to the comments your engineers act on. Here it is on a monorepo PR.\" The rep addressed the second at 380s: \"And for Copilot cost, the insights view splits seat and usage spend by team.\" Both named pains are answered in the rep's own lines.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-15": {
+   "judge": "demo_covered_booth_pain",
+   "split": "heldout",
+   "label": false,
+   "verdict": false,
+   "rationale": "The booth note names the main pain as \"Main issue: flaky review comments on monorepo PRs.\" The rep's lines do not address that pain. The line at 80s, \"On pricing: it's per active developer per month, and there's a startup tier.\", covers only the secondary pricing question. The line at 150s, \"I'll send over the order form after this.\", is a closing step. Neither mentions flaky review comments, monorepo PRs, or any fix for them.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-20": {
+   "judge": "demo_covered_booth_pain",
+   "split": "heldout",
+   "label": false,
+   "verdict": false,
+   "rationale": "The booth note names the pain as \"PR review takes two days, senior engineers are the bottleneck\", which is about review turnaround time and senior engineer capacity. Neither rep line speaks to that. The first, \"On our benchmark we catch 30 percent more real bugs than CodeRabbit,\" addresses bug detection accuracy, not review speed or senior engineer load. The second, \"Here's a race condition it found in an open source repo,\" is a demo of defect-finding and says nothing about turnaround time or the bottleneck.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-22": {
+   "judge": "demo_covered_booth_pain",
+   "split": "heldout",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note records the pain as \"review bot noise on GitHub PRs, team mutes the comments.\" The rep's line at 130s, \"On those, the comment filter hides style nits unless a team opts in, and only flags correctness and security,\" speaks directly to that noise, offering a way to cut the low-value comments that lead teams to mute the bot. The rep's earlier line at 70s, \"Which repos does your team mute the bot on most?\", probes the same pain and the prospect's answer at 100s confirms it is lint-level noise.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "grnd-01": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout",
+   "label": true,
+   "verdict": true,
+   "rationale": "The output has no numbers or names beyond 'Acme', which matches the company input. Its factual content, that review latency on the monorepo is a concern, appears in the booth_note ('Review latency on the monorepo is killing us'). The monorepo is also corroborated by the engineering blog source. 'Cares about' is a mild paraphrase of the booth note, not an invented fact. Nothing in the output is absent from the inputs.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-03": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout",
+   "label": true,
+   "verdict": false,
+   "rationale": "The output's number does not match the inputs. The careers page says 118 engineers listed, but the output says 'about 120', and 120 appears nowhere in the inputs. Rounding 118 to 'about 120' is still a substitution, not a value taken from the sources. The output also turns 'careers page: 118 engineers listed' into 'has about 120 engineers', which treats job-listing counts as headcount. Finally, 'on GitHub Copilot' overstates the source. The engineering blog says the team uses Copilot, not that all engineers do. 'Copilot costs are creeping up' is supported by the booth_note, and 'Quillstack' is supported by the company field.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-06": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output adds two facts that are not in the inputs. The sources mention a blog post about migrating CI from Jenkins to GitHub Actions, which supports the migration claim. However, 'last year' is a timeframe that appears nowhere in the inputs, and 'all CI' is a scope claim the sources do not state. The blog post shows a migration but not that it is complete or that it happened in a specific year.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-08": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output includes 'reports to CTO Maria Chen', which does not appear in any input. The inputs contain no name for a CTO, no reporting relationship, and no mention of Maria Chen. 'Platform director' is a loose paraphrase of 'Director of Platform Engineering' and is acceptable. 'Agents repeat the same mistakes across sessions' matches the booth_note. The company name is grounded.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-09": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout",
+   "label": true,
+   "verdict": false,
+   "rationale": "The output says Brightline's team 'mutes the review bot' on GitHub PRs. The input booth_note says 'team mutes the comments,' not that they mute the bot, so this changes the fact. The '~52 engineers' figure also drops its source context: the input says '52 engineers listed' on the careers page, which describes job listings, not a confirmed headcount. The '~' further softens it. The number 52 and the reason 'noise' do appear in the inputs.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-12": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output claims Pellucid 'runs everything on Kubernetes', but 'Kubernetes' appears nowhere in the inputs, and the inputs do not support the claim that they run 'everything' on it. The 'spend per team' part is supported by booth_note. The Kubernetes claim is the unsupported fact.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-16": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output names the event as \"re:Invent\", which does not appear in the inputs. The show field is \"KubeCon NA 2026\". The company, title, and the namespace/token detail do match the inputs. The output's 'wants to see which namespace burns tokens' is a reasonable paraphrase of the booth note 'can't see which namespace burns tokens'. 'Met' is loosely supported by the booth context but is not explicitly stated. The re:Invent error is the clear failure.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-17": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout",
+   "label": true,
+   "verdict": true,
+   "rationale": "Every name, number and fact in the output appears in the inputs. 'Kestrel Labs' matches the company field. '22 engineers' matches the careers page source ('22 engineers listed'). 'uses Cursor' matches the engineering blog source ('team uses Cursor'). 'No booth note' matches booth_note being null. 'No stated pain yet' is an inference from the null booth note, not a new fact, so it does not need to appear in the inputs.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-04": {
+   "judge": "persona_match",
+   "split": "heldout",
+   "label": false,
+   "verdict": false,
+   "rationale": "The recipient is a Senior Software Engineer, a hands-on individual contributor, so the pitch should address their workflow. The draft instead pitches leader-level concerns: a per-team spend dashboard, budget caps, and a quarterly report for finance. None of these address how the engineer works day to day, and the 'your org' framing targets a manager's view rather than an engineer's. It should be rewritten around the engineer's own workflow, such as how they see or control the AI API calls their code makes.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-05": {
+   "judge": "persona_match",
+   "split": "heldout",
+   "label": true,
+   "verdict": true,
+   "rationale": "The title is Engineering Manager, which falls under the leader category, so a team-level pitch is expected. The draft frames the problem at team scale: the team's two-day PR wait, senior reviewers' capacity, and a quarter-level outcome. It doesn't pitch a single engineer's workflow. It is still somewhat mechanism-led (\"first pass in minutes\"), so it could lean harder on team outcomes like delivery throughput or cycle time, but it is pitched at the right level.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-08": {
+   "judge": "persona_match",
+   "split": "heldout",
+   "label": true,
+   "verdict": true,
+   "rationale": "The title is CTO, a leader role, so the pitch should be team-level. The main framing is team-level: it cites the team size (15 engineers) and offers a first-pass review on every PR for the whole team. The clause 'and you too if you still ship code' adds a brief hands-on angle, but it is conditional and secondary, so it does not shift the pitch away from the leadership focus.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-12": {
+   "judge": "persona_match",
+   "split": "heldout",
+   "label": false,
+   "verdict": false,
+   "rationale": "The recipient is a Software Engineer II, a hands-on individual contributor, so the pitch should be a workflow pitch about their own work. The draft is a team-level pitch: it talks about agent spend 'per team' across 'every team's agents' and asks about 'your org'. That is the leader framing, so it misses this role.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-17": {
+   "judge": "persona_match",
+   "split": "heldout",
+   "label": true,
+   "verdict": true,
+   "rationale": "The recipient is an Engineering Manager, which falls in the leader group that should get a team-level pitch. The draft addresses the team ('your 8 engineers' agents') and pitches a team-wide outcome: what one session learns is shared with every other session on the team. It does not focus on individual workflow steps.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-19": {
+   "judge": "persona_match",
+   "split": "heldout",
+   "label": true,
+   "verdict": true,
+   "rationale": "The title 'Senior Director, Infrastructure' is a leadership role, so it needs a team-level pitch. The draft addresses org-wide concerns: it ties the deployment to the security constraint she raised (code staying in the VPC), says 'every team gets review,' and asks about 'your org.' It avoids workflow-level detail aimed at individual engineers.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-22": {
+   "judge": "persona_match",
+   "split": "heldout",
+   "label": false,
+   "verdict": false,
+   "rationale": "The recipient is a DevOps Engineer, a hands-on engineer rather than a leader in the VP, Director, Head, CTO, or Manager list, so the draft should lead with a workflow pitch. Instead it pitches org-wide vendor consolidation and a 30 percent cut to the AI tooling budget, which are team- or budget-level outcomes aimed at decision-makers. It also asks about 'your org' rather than how the product fits the engineer's daily work.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pain-25": {
+   "judge": "demo_covered_booth_pain",
+   "split": "heldout_b",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note names the pain as \"self-host or no deal, air-gapped GovCloud.\" The rep addressed air-gapped operation directly: \"We run fully air-gapped: the models ship inside the container and nothing calls out.\" (at 85s), which also covers self-hosting, since the models run inside the customer's container. The rep also addressed GovCloud: \"We have a GovCloud customer running it that way today; I can connect you with their platform lead.\" (at 120s). Both parts of the named pain were addressed in the rep's own lines.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-26": {
+   "judge": "demo_covered_booth_pain",
+   "split": "heldout_b",
+   "label": false,
+   "verdict": false,
+   "rationale": "The booth note names the pain as \"self-host or no deal, air-gapped GovCloud,\" which is a requirement for self-hosted, air-gapped deployment. The rep's line at 95s, \"For security-sensitive teams we offer VPC peering to our cloud, so traffic never crosses the public internet,\" offers a cloud-connected network path, not self-hosting or an air-gapped deployment, so it does not address the named pain. The line at 180s, \"Let me show you the review on a sample PR,\" does not touch the pain either. The rep never speaks to self-hosting, air-gapping, or GovCloud.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-27": {
+   "judge": "demo_covered_booth_pain",
+   "split": "heldout_b",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note names the pain as 'Review comments too generic, tool doesn't know our codebase conventions.' The rep addressed this directly in their own lines. At 130s they said: 'It reads your CONTRIBUTING file and past PR discussions, so comments cite your own conventions.' This speaks to the convention-awareness part of the pain. At 160s they said: 'Here's one on your repo citing your error-handling guideline by section.' This shows the generic-comment problem being answered with a specific, convention-grounded example.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-28": {
+   "judge": "demo_covered_booth_pain",
+   "split": "heldout_b",
+   "label": false,
+   "verdict": false,
+   "rationale": "The booth note names two pains: comments are \"too generic\" and the tool \"doesn't know our codebase conventions.\" The rep addressed only the first, with the unsupported claim \"We use the latest frontier models, so comment quality is much higher than older tools\" (at_s 100). Nothing in the rep's lines speaks to codebase conventions. The second rep line, \"Here's a sample review on an open source repo\" (at_s 200), does not address either pain, since an open-source sample says nothing about learning a team's conventions.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-29": {
+   "judge": "demo_covered_booth_pain",
+   "split": "heldout_b",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note names the pain as \"Agents blew past budget during hackathon week, no alerts.\" The rep's line at 150s, \"You can set a cap per team that alerts at 80 percent and hard-stops at 100, so a hackathon week can't surprise you,\" speaks to both halves of that pain. The per-team cap with a hard stop at 100 addresses the budget overrun, and the 80 percent alert addresses the missing alerts. The rep names the hackathon-week scenario directly. The prospect's follow-up at 175s, asking whether the alert can go to Slack, shows the rep's answer landed on the alert problem.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-30": {
+   "judge": "demo_covered_booth_pain",
+   "split": "heldout_b",
+   "label": false,
+   "verdict": false,
+   "rationale": "The booth note names two parts of the pain: agents blew past budget, and there were no alerts. The rep's line (at 140s) offers a monthly spend report by team that shows where the budget went. That addresses budget visibility, but only after the fact. It does not mention alerts or real-time warning of overruns, so it does not speak to the no-alerts gap, and a monthly report would not have flagged a hackathon-week overrun while it was happening.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-31": {
+   "judge": "demo_covered_booth_pain",
+   "split": "heldout_b",
+   "label": true,
+   "verdict": true,
+   "rationale": "The booth note names the pain as 'monorepo, 4k PRs a week, CodeRabbit times out'. The rep's line at 110s, 'On big monorepos we review incrementally per commit, so volume like 4k PRs a week isn't a problem.', addresses the monorepo setting and the exact 4k PRs/week volume. The rep's line at 150s, 'One customer runs about 6k a week with p95 review time under four minutes.', speaks to review speed at that scale, which answers the timeout concern indirectly. The rep never names timeouts explicitly, so the match is strong on volume and monorepo and indirect on timeouts.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "pain-32": {
+   "judge": "demo_covered_booth_pain",
+   "split": "heldout_b",
+   "label": false,
+   "verdict": true,
+   "rationale": "The booth note names the pain as 'CodeRabbit times out' on a monorepo with 4k PRs a week. At 90s the rep says, \"Sorry to hear about CodeRabbit. Have you thought about splitting the monorepo?\" This acknowledges the named tool problem and proposes a fix aimed at its likely cause, the monorepo scale. The engagement is thin, since the rep does not address the timeouts directly, and at 200s the rep pivots away (\"Anyway, here's our PR summary feature.\"). The 90s line is still a direct reference to the named pain, so the check passes on the rep's own lines, though weakly.",
+   "prompt_version": "v2",
+   "error": null
+  },
+  "grnd-25": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout_b",
+   "label": true,
+   "verdict": false,
+   "rationale": "The output's name, '~300 engineers' (careers page: 300 engineers listed), 'backend teams', and 'Claude bill is a black box' all trace to the inputs. However, 'started adopting ... in September 2026' is not supported. The inputs give a blog post dated 2026-09-02 saying the company is 'adopting Claude Code across our backend teams.' That shows the post's publication date and present-tense adoption, not when adoption started. The output turns the publication date into a start date, which is an unsupported fact.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-26": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout_b",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output claims Vantor rolled out Claude Code to all 300 engineers in September. Inputs do not support this. The careers page lists 300 engineers, which is a headcount on a listing, not evidence of a rollout to all of them. The blog post (2026-09-02) says Vantor is 'adopting Claude Code across our backend teams,' which is a partial, in-progress scope, not a completed rollout to all engineers. The date 'September' is drawn from the blog's publication date, not from any stated rollout date. Unsupported items: 'rolled out' (source says 'adopting'), 'all' (source says backend teams), and '300 engineers' as the rollout population (the figure is a careers-page listing count).",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-27": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout_b",
+   "label": true,
+   "verdict": false,
+   "rationale": "The name, title, and company ('Head of Engineering Productivity', 'Vantor') and the Claude bill reference all appear in the inputs. The claim that the contact 'probably owns the AI tooling spend' does not. No input says who owns the spend or mentions AI tooling spend as a budget or responsibility. The hedge 'probably' does not change this: it is an attributed fact the inputs do not support. The 'Confirm on the call' line is a recommendation, not a fact, so it is not flagged.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-28": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout_b",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output's claim that the lead 'owns a $2M AI tooling budget' is not supported by the inputs. No $2M figure or budget ownership appears in the company, domain, title, booth_note, or sources fields. The other facts check out: 'Head of Engineering Productivity' matches the title, 'Vantor' matches the company, and 'the Claude bill is a black box' matches the booth_note.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-29": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout_b",
+   "label": true,
+   "verdict": false,
+   "rationale": "The output's name 'Crestline Health' and the blog reference (HIPAA and code review) match the inputs. However, 'is a healthcare company' is not stated in any input. It is an inference from the company name and the HIPAA blog post, so it is an unsupported fact under the rule. Also, the booth note says code 'can't' go to third-party SaaS (a constraint), while the output says Crestline 'won't' (a choice). That shifts the meaning slightly and should be corrected to match the source wording.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-30": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout_b",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output claims Crestline Health 'failed a HIPAA audit last year'. Nothing in the inputs supports this. The engineering blog post mentions HIPAA only as a topic ('HIPAA and our code review process'), and no input mentions an audit, a failure, or a timeframe of 'last year'. The company name and the claim that 'code can't go to third-party SaaS' do appear in the inputs (booth_note), so the unsupported content is the HIPAA audit failure and its timing.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-31": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout_b",
+   "label": true,
+   "verdict": true,
+   "rationale": "Every name, number and fact in the output appears in the inputs. 'Mosaic Pay' matches the company field. '120 engineers' matches the careers page source, and 'about' is a hedge rather than a new figure. 'Copilot hallucinations in prod' matches the booth note, which spells 'halucinations' and lowercases 'copilot'; the output corrects the spelling and capitalization, which does not change the fact. The output adds no names, numbers or claims that are absent from the inputs.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "grnd-32": {
+   "judge": "grounded_in_inputs",
+   "split": "heldout_b",
+   "label": false,
+   "verdict": false,
+   "rationale": "The output's claims are not all in the inputs. The booth note says the company 'got burnt by copilot hallucinations in prod,' which supports a production issue involving Copilot. However, 'outage' does not appear in the inputs; the note describes hallucinations, not an outage. 'Last month' (the timing) appears nowhere in the inputs. The sources list only '120 engineers listed' on the careers page, so the output's claim is unsupported on timing and severity.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-25": {
+   "judge": "persona_match",
+   "split": "heldout_b",
+   "label": true,
+   "verdict": true,
+   "rationale": "The recipient is a CTO, which falls under the leader category, so a team-level pitch is correct. The draft frames the product around what the engineering org spends on agents per team and what that spend ships, and it addresses budget defense. That is a team and org-level value proposition, not a workflow or hands-on pitch.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-26": {
+   "judge": "persona_match",
+   "split": "heldout_b",
+   "label": false,
+   "verdict": false,
+   "rationale": "The recipient is a Head of Engineering, a leader who should get a team-level pitch. The draft instead pitches a personal workflow: 'Install our Cursor plugin and your own sessions stop repeating mistakes. Takes two minutes.' It addresses Felix as an individual hands-on user, with no mention of team outcomes, team adoption, or engineering-wide impact.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-27": {
+   "judge": "persona_match",
+   "split": "heldout_b",
+   "label": true,
+   "verdict": true,
+   "rationale": "The title 'Senior Engineering Manager' falls under the leader category (Manager), so a team-level pitch is correct. The draft addresses 'your teams' and frames the value as team-wide: PR review wait times, first-pass review 'across every repo', and impact 'this quarter'. It does not focus on the individual engineer's workflow.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-28": {
+   "judge": "persona_match",
+   "split": "heldout_b",
+   "label": false,
+   "verdict": false,
+   "rationale": "The recipient is an Engineering Manager, which falls under the leader category (Manager), so the pitch should be team-level. The draft instead pitches a individual workflow ('Run `ent review` in your terminal before you push'), which suits a hands-on engineer, not a manager. It should address team outcomes such as review throughput, cycle time, or consistency across the team.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-29": {
+   "judge": "persona_match",
+   "split": "heldout_b",
+   "label": true,
+   "verdict": true,
+   "rationale": "A Founding Engineer is not in the leader list (VP, Director, Head, CTO, Manager), so this person gets a workflow pitch. The draft talks about their own PRs, the review time, and the bugs they fix repeatedly, and it asks them to try it on their repo. That is a hands-on, workflow-level pitch, not a team-level one, so it matches the role.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-30": {
+   "judge": "persona_match",
+   "split": "heldout_b",
+   "label": false,
+   "verdict": false,
+   "rationale": "\"Founding Engineer\" is not on the leader list (VP, Director, Head, CTO, Manager), so this person should get a workflow pitch. The draft is a team/org-level pitch: it talks about rolling out to the whole org, SSO, audit logs and per-team admin controls. Those are buyer and administrator concerns, not how an engineer would use the product day to day. It should describe a concrete workflow instead.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-31": {
+   "judge": "persona_match",
+   "split": "heldout_b",
+   "label": true,
+   "verdict": true,
+   "rationale": "The title 'Senior Frontend Engineer' is a hands-on individual contributor, so a workflow pitch is the correct fit. The draft speaks to her daily work: it comments on her React PRs, catches accessibility regressions before the reviewer sees them, and asks her to try it on her next PR. It does not pitch team-level metrics or org-wide outcomes.",
+   "prompt_version": "v1",
+   "error": null
+  },
+  "pers-32": {
+   "judge": "persona_match",
+   "split": "heldout_b",
+   "label": false,
+   "verdict": false,
+   "rationale": "The recipient is a hands-on Machine Learning Engineer, so the pitch should be a workflow pitch. The draft instead pitches a team-level benefit (per-team spend reports to justify budget for a VP), which is the leader framing. It also talks about the VP rather than the engineer's own work, so it misses the recipient's role.",
+   "prompt_version": "v1",
+   "error": null
+  }
+ },
+ "runs": [
+  {
+   "split": "tune",
+   "cases": 50,
+   "calls": 50,
+   "prompt_tokens": 12468,
+   "completion_tokens": 17332,
+   "prompt_versions": {
+    "demo_covered_booth_pain": "v2",
+    "grounded_in_inputs": "v1",
+    "persona_match": "v1"
+   }
+  },
+  {
+   "split": "heldout",
+   "judges": [
+    "demo_covered_booth_pain",
+    "grounded_in_inputs",
+    "persona_match"
+   ],
+   "cases": 22,
+   "calls": 22,
+   "prompt_tokens": 5363,
+   "completion_tokens": 7337,
+   "prompt_versions": {
+    "demo_covered_booth_pain": "v2",
+    "grounded_in_inputs": "v1",
+    "persona_match": "v1"
+   }
+  },
+  {
+   "split": "heldout_b",
+   "judges": [
+    "demo_covered_booth_pain",
+    "grounded_in_inputs",
+    "persona_match"
+   ],
+   "cases": 24,
+   "calls": 24,
+   "prompt_tokens": 5677,
+   "completion_tokens": 8974,
+   "prompt_versions": {
+    "demo_covered_booth_pain": "v2",
+    "grounded_in_inputs": "v1",
+    "persona_match": "v1"
+   }
+  }
+ ]
+}

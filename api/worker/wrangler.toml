@@ -1,0 +1,29 @@
+# Local only for now: `wrangler dev --local` and `wrangler d1 ... --local`.
+# Secrets per workspace (never in this file): TOKEN_<WS> (bearer token), TRACE_KEY_<WS> (trace-id HMAC key),
+# JUDGE_KEY_<WS> (optional, background LLM-judge key; or a Secrets Store binding of that name). Locally: an --env-file.
+name = "plumb-api"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+
+[vars]
+WORKSPACES = ""          # comma-separated workspace slugs this deployment serves (self-host: hers)
+ALLOWED_ORIGINS = ""     # comma-separated origins allowed to call the API from a browser (the UI's)
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gtm-log"
+database_id = "00000000-0000-0000-0000-000000000000" # placeholder: a remote D1 is created only at deploy
+migrations_dir = "migrations"
+
+[[queues.producers]]
+binding = "GRADE_QUEUE"
+queue = "gtm-grade"
+
+[[queues.consumers]]
+queue = "gtm-grade"
+max_batch_size = 10
+max_batch_timeout = 1
+max_retries = 5
+
+[triggers]
+crons = ["*/15 * * * *"]

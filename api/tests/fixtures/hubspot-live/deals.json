@@ -1,0 +1,44 @@
+{
+ "results": [
+  {
+   "id": "379342290631",
+   "properties": {
+    "amount": "12000",
+    "closedate": "2026-12-31T23:44:02.921Z",
+    "createdate": "2026-12-07T23:44:29.526Z",
+    "dealname": "Pilot",
+    "dealstage": "appointmentscheduled",
+    "hs_lastmodifieddate": "2026-12-07T23:44:33.503Z",
+    "hs_object_id": "379342290631",
+    "hubspot_owner_id": "106501456",
+    "pipeline": "default"
+   },
+   "propertiesWithHistory": {
+    "dealstage": [
+     {
+      "value": "appointmentscheduled",
+      "timestamp": "2026-12-07T23:44:29.526Z",
+      "sourceType": "CRM_UI",
+      "sourceId": "userId:106501456",
+      "updatedByUserId": 106501456
+     }
+    ]
+   },
+   "createdAt": "2026-12-07T23:44:29.526Z",
+   "updatedAt": "2026-12-07T23:44:33.503Z",
+   "archived": false,
+   "url": "https://app-na2.hubspot.com/contacts/12345678/record/0-3/379342290631",
+   "associations": {
+    "contacts": {
+     "results": [
+      {
+       "id": "615133819591",
+       "type": "deal_to_contact"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "_source": "Recorded live 2026-12-07 from HubSpot developer test account 12345678 (HubSpot sample records plus one deal the owner added), with the query the Worker sends."
+}

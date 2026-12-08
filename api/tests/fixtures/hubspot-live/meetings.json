@@ -1,0 +1,59 @@
+{
+ "results": [
+  {
+   "id": "435234674374",
+   "properties": {
+    "hs_createdate": "2026-12-07T22:06:24.224Z",
+    "hs_lastmodifieddate": "2026-12-07T23:07:38.648Z",
+    "hs_meeting_outcome": null,
+    "hs_meeting_start_time": "2026-12-07T22:06:24.224Z",
+    "hs_meeting_title": "(Sample meeting) Maria Johnson (Sample Contact)",
+    "hs_object_id": "435234674374",
+    "hs_timestamp": "2026-12-07T22:06:24.224Z",
+    "hubspot_owner_id": null
+   },
+   "createdAt": "2026-12-07T22:06:24.224Z",
+   "updatedAt": "2026-12-07T23:07:38.648Z",
+   "archived": false,
+   "url": "",
+   "associations": {
+    "contacts": {
+     "results": [
+      {
+       "id": "615133819591",
+       "type": "meeting_event_to_contact"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "435236710116",
+   "properties": {
+    "hs_createdate": "2026-12-10T23:06:23.896Z",
+    "hs_lastmodifieddate": "2026-12-10T23:06:23.896Z",
+    "hs_meeting_outcome": null,
+    "hs_meeting_start_time": "2026-12-10T23:06:23.896Z",
+    "hs_meeting_title": "(Sample meeting) Cupcake creator demo",
+    "hs_object_id": "435236710116",
+    "hs_timestamp": "2026-12-10T23:06:23.896Z",
+    "hubspot_owner_id": null
+   },
+   "createdAt": "2026-12-10T23:06:23.896Z",
+   "updatedAt": "2026-12-10T23:06:23.896Z",
+   "archived": false,
+   "url": "",
+   "associations": {
+    "contacts": {
+     "results": [
+      {
+       "id": "615115826885",
+       "type": "meeting_event_to_contact"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "_source": "Recorded live 2026-12-07 from HubSpot developer test account 12345678 (HubSpot sample records plus one deal the owner added), with the query the Worker sends."
+}

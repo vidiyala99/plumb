@@ -1,0 +1,12 @@
+[
+{"id": "h01", "covers": "sla, title segment", "expressible": true, "requirement": "Every CTO we scan at a booth gets a first email within 24 hours of the scan."},
+{"id": "h02", "covers": "sla, inbound segment", "expressible": true, "requirement": "Everyone who requests a demo on the website gets our first email within 48 hours."},
+{"id": "h03", "covers": "absence, agent error", "expressible": true, "requirement": "The research agent never times out on a lead."},
+{"id": "h04", "covers": "sequence, product", "expressible": true, "requirement": "Every lead who connects a repo starts a trial within 3 days."},
+{"id": "h05", "covers": "sla, product to sales", "expressible": true, "requirement": "Every lead who signs up for the product gets an email from us within 24 hours of signing up."},
+{"id": "h06", "covers": "sequence, no-show", "expressible": true, "requirement": "Every meeting no-show gets a new meeting booked within 2 days."},
+{"id": "h07", "covers": "sla, deal stage", "expressible": true, "requirement": "Every demo call moves its deal to qualified-to-buy within 7 days."},
+{"id": "h08", "covers": "order, product", "expressible": true, "requirement": "Every lead who starts a trial heard from us before the trial started."},
+{"id": "h09", "covers": "count (should be refused)", "expressible": false, "requirement": "Every Hot lead gets at least two emails from us."},
+{"id": "h10", "covers": "absolute dates (should be refused)", "expressible": false, "requirement": "Every re:Invent lead scanned before December 4, 2026 was emailed by the end of December 6, 2026."}
+]
