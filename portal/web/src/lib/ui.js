@@ -15,6 +15,11 @@ export const NAMES = {
     demo_covered_booth_pain: "Demo spoke to the booth pain",
     grounded_in_inputs: "Research summary sticks to sources",
     persona_match: "Outreach draft pitched at their role",
+    icp_fit: "Account grade matches your ICP",
+    grounded_personalization: "Personal line comes from this lead",
+    reply_classified: "Reply sorted into the right class",
+    right_owner: "Reply routed to the account owner",
+    no_false_promise: "Answer promises nothing false",
   },
   project: { "reinvent-2026": "AWS re:Invent 2026", "kubecon-2026": "KubeCon NA 2026", "inbound-selfserve": "Inbound self-serve" },
   span: {

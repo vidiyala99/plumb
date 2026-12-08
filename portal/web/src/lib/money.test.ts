@@ -97,4 +97,13 @@ t("a channel with no row at any step reads 'No data yet', never Healthy (self-ho
   assert.equal(c.status, "nodata"); assert.equal(c.statusLine, "No data yet");
   assert.ok(m.channels.filter((x) => x.key !== ch).every((x) => x.status !== "nodata"), "a channel with rows is never 'No data yet'");
 });
+t("every funnel step opens its own breakdown", () => {
+  // owner 2026-12-08: a number on a channel card opens the rows behind that number, not the channel's accounts
+  for (const [, m] of models) for (const c of m.channels) for (const s of c.stages) {
+    const raw = api.channels.find((x: any) => x.channel === c.key).stages.find((x: any) => x.key === s.key);
+    // owner 08:31: a lead step opens the funnel page on that step too, never the accounts list
+    assert.ok(raw, `${c.key}.${s.key} is a real stage`);
+    assert.equal(s.href, `/channels/${c.key}?step=${s.key}`);
+  }
+});
 console.log(`${n} passed`);

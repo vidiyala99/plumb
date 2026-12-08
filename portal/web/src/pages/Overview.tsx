@@ -7,17 +7,21 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useReducedMotion } from "motion/react";
-import { api } from "../lib/api.js";
+import { api, get } from "../lib/api.js";
 import { evName, pct, withParams } from "../lib/ui.js";
 import { fmtNum, fmtPct, fmtUsd as usd, issueMath, type Channel, type Drill, type Model, type Source } from "../lib/money.ts";
 import { xpView } from "./evaluators.logic.ts";
 import { loadModel } from "../lib/model.ts";
 import { useLoad, Problem, Skel, Time } from "../shell";
+import { LeadHealth } from "../components/LeadHealth";
+import { GrowthHead } from "../components/GrowthHead";
+import { overviewGrowth, type Incident } from "../lib/growth.ts";
 import "../overview.css";
 
 async function load() {
-  const [m, exps, evs, queues, runs] = await Promise.all([loadModel(), api.experiments({ page_size: 100 }), api.evaluators({ page_size: 100 }), api.queues(), api.playgroundRuns()]);
-  return { m, exps: exps.items, evs: evs.items, queue: queues.items[0], runs: runs.items };
+  const [m, exps, evs, queues, runs, inc] = await Promise.all([loadModel(), api.experiments({ page_size: 100 }), api.evaluators({ page_size: 100 }), api.queues(), api.playgroundRuns(),
+    get("/incidents").then((r: { items: Incident[] }) => r.items, () => [] as Incident[])]); // the growth head's where-to-start; the page works without it
+  return { m, exps: exps.items, evs: evs.items, queue: queues.items[0], runs: runs.items, inc };
 }
 type D = Awaited<ReturnType<typeof load>>;
 
@@ -71,9 +75,9 @@ function Strip({ c }: { c: Channel }) {
         const prev = c.stages[i - 1], r = prev ? s.conv ?? 0 : 1, leak = !!(prev && c.leak && prev.label === c.leak.from && s.label === c.leak.to && c.status === "leaking");
         return (
           <li key={s.key}>
-            <Link to={leak ? c.leak!.drill.href : c.drill.href} className={"ov-bar" + (leak ? " leak" : "") + (s.caveat ? " soft" : "")}
+            <Link to={s.href} className={"ov-bar" + (leak ? " leak" : "") + (s.caveat ? " soft" : "")}
               style={{ ["--d" as string]: `${i * 35}ms`, ["--r" as string]: `${Math.max(4, r * 100)}%` }}
-              aria-label={`${s.label}${s.caveat ? ` (${s.caveat})` : ""} ${fmtNum(s.n)}${prev && s.conv != null ? `, ${Math.round(r * 100)}% of ${prev.label}` : ""}${leak ? ", worst leak" : ""}. Open leads`}>
+              aria-label={`${s.label}${s.caveat ? ` (${s.caveat})` : ""} ${fmtNum(s.n)}${prev && s.conv != null ? `, ${Math.round(r * 100)}% of ${prev.label}` : ""}${leak ? ", worst leak" : ""}. Open the breakdown`}>
               <span className="cv">{prev && s.conv != null ? (r < 0.01 ? "<1%" : Math.round(r * 100) + "%") : ""}</span>
               <span className="col"><i /></span>
               <b>{fmtNum(s.n)}</b><span className="sn" title={s.caveat || undefined}>{s.label}{s.caveat ? "*" : ""}</span>
@@ -95,27 +99,19 @@ function Sentence({ c }: { c: Channel }) {
 }
 
 // ---------- blocks ----------
-function DoNow({ m }: { m: Model }) {
-  const a = m.issues[0], next = m.issues.slice(1, 4).filter((x) => x.usd > 0);
-  if (!a) return null;
-  const ch = m.channels.find((c) => c.key === a.channel);
+// The growth head leads with m.issues[0] (overviewGrowth picks the same item, with its start), so this block lists only
+// what comes after it: one page, one start.
+function NextUp({ m }: { m: Model }) {
+  const next = m.issues.slice(1, 4).filter((x) => x.usd > 0);
+  if (!next.length) return null;
   return (
-    <section className="ov-now" aria-labelledby="ov-h-now">
-      <div className="lead">
-        <h2 id="ov-h-now" className="ov-h">Do this now</h2>
-        <p className="act">{a.title}</p>
-        <p className="why"><b className="late">{usd(a.usd)} pipeline at stake</b>{ch ? <> in {ch.label}</> : null}: {a.behind}.{a.behind.includes("×") ? null : <> <span className="mu">{issueMath(a)}.</span></>}</p>
-        <div className="btns">
-          <Link className="btn primary" to={a.drill.href}>Open the leads</Link>
-          {a.replay && <Link className="btn" to={`/experiments?id=${a.replay}`}>See the test</Link>}
-        </div>
-      </div>
-      {next.length > 0 && <div className="ov-then">
-        <h3 className="ov-sh">Next up</h3>
+    <section className="ov-now" aria-labelledby="ov-h-next">
+      <div className="ov-then solo">
+        <h2 id="ov-h-next" className="ov-sh">Next up, after the lever above</h2>
         <ol aria-label="Next by dollars">{next.map((x) => (
           <li key={x.id}><Link to={x.drill.href}><span>{x.title}</span><b>{usd(x.usd)}</b></Link></li>
         ))}</ol>
-      </div>}
+      </div>
     </section>
   );
 }
@@ -315,6 +311,7 @@ function PeekBody({ m, kind, k }: { m: Model; kind: string; k: string }) {
           {c.issue && <p><b className="late">{usd(c.issue.usd)}</b> at stake: {issueMath(c.issue)}.</p>}
           {ws.map((w) => <p key={w.id}><i className="ov-pulse" aria-hidden="true" />{w.title}: {fmtPct(w.now)} vs {fmtPct(w.base)} usual.</p>)}
           <Link className="ov-act" to={act.href}>{act.label}</Link></section>
+        <LeadHealth channel={k} as="h3" />
         <section><h3>Top leads</h3><LeadList t={c.drill} /></section>
       </>
     );
@@ -408,9 +405,9 @@ export default function Overview() {
   const m = data.m;
   return (
     <div className="ov">
-      <div className="ov-head"><h1>Your GTM loop</h1>
-        {m.from === "api" && m.asOf && <p className="mu">This week against the 4 weeks before, as of <Time iso={m.asOf} /></p>}</div>
-      <DoNow m={m} />
+      <GrowthHead title="Your GTM loop" of={(ch) => overviewGrowth(ch, data.inc)}>
+        {m.from === "api" && m.asOf && <p className="mu">This week against the 4 weeks before, as of <Time iso={m.asOf} /></p>}</GrowthHead>
+      <NextUp m={m} />
       <Flow m={m} />
       <div className="ov-row"><Signals m={m} /><Warnings m={m} /></div>
       <div className="ov-row"><Agents d={data} /><Learned d={data} /></div>

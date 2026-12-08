@@ -23,14 +23,16 @@
 /* Pipeline split: one bar, 2px surface gaps, rounded ends, labels underneath. */
 .ac-split { margin: 18px 0 0; max-width: 760px; }
 .ac-bar { display: flex; gap: 2px; height: 14px; }
-.ac-bar i { min-width: 6px; flex-basis: 0; background: var(--ink2); transition: transform 200ms var(--ease); transform-origin: left; }
-.ac-bar i:first-child { border-radius: 4px 0 0 4px; }
-.ac-bar i:last-child { border-radius: 0 4px 4px 0; }
-.ac-bar i:only-child { border-radius: 4px; }
+.ac-bar > a { min-width: 6px; flex-basis: 0; background: var(--ink2); transition: transform 200ms var(--ease); transform-origin: left; }
+.ac-bar > a:first-child { border-radius: 4px 0 0 4px; }
+.ac-bar > a:last-child { border-radius: 0 4px 4px 0; }
+.ac-bar > a:only-child { border-radius: 4px; }
 .ac-bar .won, .ac-split figcaption .won i { background: var(--met); }
 .ac-bar .lost, .ac-split figcaption .lost i { background: var(--late); }
 .ac-split figcaption { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 10px; font: 400 15px/20px var(--font); }
-.ac-split figcaption > span { display: inline-flex; align-items: center; gap: 6px; }
+.ac-split figcaption > a { display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; border-radius: 4px; }
+.ac-split figcaption > a:hover b, .ac-split figcaption > a:focus-visible b { text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .ac-bar > a:hover { transform: scaleY(1.35); } }
 .ac-split figcaption i { width: 10px; height: 10px; border-radius: 2px; background: var(--ink2); }
 .ac-split figcaption b { font-weight: 800; }
 
@@ -78,3 +80,82 @@
 .tr-stake a { color: var(--ink); text-decoration-color: var(--late); text-underline-offset: 3px; font-weight: 600; }
 .tr-run { margin-top: 8px; }
 .tr-run summary { cursor: pointer; font: 500 14px/20px var(--font); color: var(--ink2); width: max-content; }
+
+/* Sends (pages/Sends.tsx): one readable column; the number clicked is the bold one everywhere on the page. */
+/* Funnel page (briefs/funnel-redesign.md, reference briefs/funnel-reference.motion.json: 1088 content, 20px gutters,
+   one top card whose metric row swaps the chart, paired breakdown panels, transitions 100-300 ms) */
+.sd { max-width: 1088px; }
+.sd-fresh { margin: 0; font: var(--t-meta); color: var(--ink3); }
+.sd-chart { margin: 0 0 18px; padding: 16px 18px 12px; background: var(--sheet); border-radius: 12px; }
+.sd-chart figcaption { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 12px; font: 400 15px/20px var(--font); }
+.sd-camp { padding: 18px 20px; margin-bottom: 14px; }
+.sd-camp h2 { margin: 0 0 12px; font: 700 18px/24px var(--font); }
+.sd-camp h2 .note { font-weight: 400; margin-left: 6px; }
+.sd-strip { display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 0 0 16px; }
+.sd-strip div { display: grid; gap: 2px; }
+.sd-strip dt { font: 500 14px/18px var(--font); color: var(--ink3); }
+.sd-strip dd { margin: 0; font: 800 24px/30px var(--font); color: var(--ink2); }
+.sd-strip .on dt, .sd-strip .on dd { color: var(--ink); }
+.sd-days { border-collapse: collapse; font: 400 15px/20px var(--font); min-width: min(100%, 420px); }
+.sd-days th, .sd-days td { padding: 6px 20px 6px 0; text-align: right; border-bottom: 1px solid var(--rule); white-space: nowrap; color: var(--ink2); font-weight: 400; }
+.sd-days th:first-child { text-align: left; }
+.sd-days thead th { font: 600 14px/18px var(--font); color: var(--ink3); }
+.sd-days .on { color: var(--ink); font-weight: 700; }
+.sd-more { margin-top: 10px; }
+.sd-more summary { cursor: pointer; color: var(--ink2); font: 500 15px/20px var(--font); margin-bottom: 6px; }
+.sd-foot { margin-top: 6px; max-width: 72ch; }
+.sd-health { padding: 18px 20px; margin: 0 0 14px; }
+.sd-health h2 { margin: 0 0 6px; font: 700 18px/24px var(--font); }
+.sd-hl { margin: 0 0 14px; max-width: 72ch; }
+.sd-health .sd-strip dd .note { font: 400 14px/18px var(--font); margin-left: 4px; }
+.sd-strip .late dd { color: var(--late); }
+.sd-scroll { overflow-x: auto; max-width: 100%; }
+.sd-scroll:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.lh { padding: 18px 20px; margin: 0 0 14px; }
+.lh h2, .lh h3 { margin: 0 0 6px; font: 700 18px/24px var(--font); }
+.lh-line { margin: 0 0 14px; max-width: 72ch; }
+.lh dd a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.lh dd a:hover { text-decoration-thickness: 2px; }
+.lh .lh-why { font: 400 14px/18px var(--font); max-width: 22ch; }
+.lh-why-b { border-top: 1px solid var(--rule); padding-top: 12px; margin-top: 14px; }
+.lh-why-b h4 { margin: 0 0 6px; font: 700 16px/22px var(--font); }
+.lh-why-b p { margin: 0 0 10px; max-width: 72ch; }
+/* chart with values (owner 08:33-08:34) */
+.sd-plot { position: relative; display: flex; align-items: flex-end; gap: 6px; height: 170px; padding-top: 22px; }
+.sd-bar { flex: 1 1 0; min-width: 6px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.sd-bar i { width: 100%; max-width: 64px; background: var(--ink2); border-radius: 3px 3px 0 0; }
+.sd-bar.best i { background: var(--met); }
+.sd-bar.low i { background: var(--late); }
+.sd-bar .v { position: relative; padding: 0 3px; background: var(--sheet); font: 600 13px/16px var(--font); color: var(--ink); margin-bottom: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sd-usual { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--ink); pointer-events: none; }
+.sd-usual span { position: absolute; right: 0; top: -18px; font: 500 13px/16px var(--font); color: var(--ink3); background: var(--sheet); padding-left: 6px; }
+.sd-dates { display: flex; gap: 6px; margin-top: 6px; }
+.sd-dates span { flex: 1 1 0; min-width: 6px; text-align: center; font: 400 13px/16px var(--font); color: var(--ink3); white-space: nowrap; }
+/* step tabs (owner 08:40): Funnel and List health groups as a rail of bordered pills */
+.sd-tabs2 { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: flex-start; margin: 0 0 20px; }
+.sd-tg { display: grid; gap: 6px; min-width: 0; }
+.sd-tgl { font: 600 14px/18px var(--font); color: var(--ink3); }
+.sd-tgs { display: flex; flex-wrap: wrap; gap: 8px; }
+.sd-tgs a { display: inline-flex; gap: 8px; white-space: nowrap; align-items: baseline; text-decoration: none; color: var(--ink2);
+  padding: 7px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); font: 500 15px/20px var(--font);
+  transition: border-color 150ms ease, color 150ms ease; }
+.sd-tgs a b { color: var(--ink); font-weight: 800; }
+.sd-tgs a em { font: 600 13px/16px var(--font); font-style: normal; color: var(--met); }
+.sd-tgs a:hover { color: var(--ink); border-color: var(--ink3); }
+.sd-tgs a[aria-current] { border-color: var(--ink); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+/* two-column workbench (owner pick 09:02): CSS columns balance the flow, so neither column runs a panel longer */
+.sd-cols2 { columns: 2; column-gap: 20px; margin: 0 0 20px; }
+.sd-cols2 > * { break-inside: avoid; margin: 0 0 20px; }
+.sd-cols2 > :empty { display: none; }
+.sd-cols2 .sheet, .sd-cols2 .sd-chart { margin: 0; }
+.sd-at .sd-sub { margin: 0 0 10px; font: var(--t-body); max-width: 72ch; }
+.sd-at .sd-strip { margin: 0; }
+@media (max-width: 900px) {
+  .sd-cols2 { columns: 1; }
+  .sd-tabs2 { flex-direction: column; gap: 12px; }
+  .sd-tg { max-width: 100%; }
+  .sd-tgs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .sd-plot, .sd-dates { gap: 2px; }
+  .sd-bar, .sd-dates span { min-width: 0; }
+  .sd-bar .v.odd, .sd-dates .odd { visibility: hidden; }
+}

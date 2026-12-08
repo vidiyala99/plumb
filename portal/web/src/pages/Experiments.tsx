@@ -12,6 +12,8 @@ import { fmtUsd } from "../lib/money";
 import { useLoad, useUrlKey, Problem, Skel, Html, Time } from "../shell";
 import { Stagger, StaggerItem, Num } from "../motion";
 import { xpView, type Arm, type Xp } from "./evaluators.logic.ts";
+import { GrowthHead } from "../components/GrowthHead";
+import { experimentsGrowth } from "../lib/growth";
 import "./evaluators.css";
 import "./experiments.css";
 
@@ -55,7 +57,7 @@ function List() {
   const usd = sum(won, "usd");
   return (
     <Stagger className="ev">
-      <StaggerItem className="ev-head"><h1>Experiments</h1></StaggerItem>
+      <StaggerItem><GrowthHead title="Experiments" of={(ch) => experimentsGrowth(ch, res.items.filter((x: any) => !REJECTED.has(x.id)))} /></StaggerItem>
       <StaggerItem as="section" className="ev-now" aria-labelledby="xp-out">
         <div className="lead">
           <h2 id="xp-out" className="act">{won.length

@@ -6,9 +6,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useReducedMotion } from "motion/react";
 import { get, send, settings } from "../lib/api.js";
-import { nm, withParams, dayLabel } from "../lib/ui.js";
+import { nm, withParams, dayLabel, NOW } from "../lib/ui.js";
 import { fmtUsd, fmtNum, fmtPct } from "../lib/money";
 import { useLoad, Problem, Skel, Time } from "../shell";
+import { GrowthHead } from "../components/GrowthHead";
+import { incidentsGrowth } from "../lib/growth";
+import { toolName, plain } from "../lib/names";
 import "../incidents.css";
 
 // ---------- data (api/openapi.yaml IncidentSummary / Incident) ----------
@@ -23,12 +26,11 @@ type Lead = { id: string; name: string | null; company: string | null; team: str
 type Detail = Inc & { leads: Lead[]; series: { day: string; value: number; n: number }[]; history: { status: string; at: string; by: string; note: string | null }[] };
 
 const CHANNEL: Record<string, string> = { email_marketing: "Email marketing", outbound: "Outbound sequences", events: "Events", paid: "Paid", inbound: "Inbound and product" };
-const TOOL: Record<string, string> = { "hubspot-web": "HubSpot (site)", "hubspot-marketing": "HubSpot (email)", "sales-navigator": "Sales Navigator", bombora: "Bombora", apollo: "Apollo", "google-ads": "Google Ads", plausible: "Plausible" };
 const METRIC: Record<string, string> = { open_rate: "open rate", bounce_rate: "bounce rate", ctr: "click-through rate", spam_rate: "spam rate", unsub_rate: "unsubscribe rate", positive_rate: "positive reply rate", signup_rate: "signup rate", reply_rate: "reply rate", act_rate: "acted-on rate" };
 const SIGNAL: Record<string, string> = { pricing_page_visit: "Pricing page visit", email_click: "Email click", job_change: "Job change", intent_surge: "Intent surge", hiring_devex: "Hiring for DevEx", product_signup: "Product signup" };
 export const STATUS: Record<Status, string> = { open: "Open", acknowledged: "Acknowledged", resolved: "Resolved", regressed: "Regressed" };
 export const channelName = (c: string | null) => (c ? CHANNEL[c] || c : null);
-export const toolName = (t: string | null) => (t ? TOOL[t] || t : null);
+export { toolName };
 const owner = (i: Inc) => i.owner_team || "Unassigned";
 const plural = (n: number, w: string) => `${fmtNum(n)} ${w}${n === 1 ? "" : "s"}`;
 
@@ -252,7 +254,6 @@ export default function Incidents() {
   const peek = usePeek("incident", [...rows, ...(data || []).filter((i) => !rows.includes(i))].map((i) => i.id));
   if (error && !data) return <Problem error={error} />;
   if (!data) return <Skel />;
-  const live = data.filter((i) => i.status !== "resolved"), top = live[0];
   const chans = [...new Set(data.map((i) => i.channel || "none"))], owners = [...new Set(data.map(owner))].sort();
   const count = (f: (s: Status) => boolean) => data.filter((i) => f(i.status)).length;
   const Filter = ({ k, v, label, n }: { k: string; v: string | null; label: string; n?: number }) => (
@@ -261,12 +262,10 @@ export default function Incidents() {
   );
   return (
     <div className="inc">
-      <div className="head"><div>
-        <h1>Incidents</h1>
-        <p className="sub inc-lede">{top
-          ? <>{plural(live.length, "unresolved incident")} put <b>{fmtUsd(live.reduce((n, i) => n + i.usd_at_stake, 0))}</b> pipeline at stake. Start with <PeekLink id={`incident:${top.id}`}>{top.title.replace(/\.$/, "")}</PeekLink> ({fmtUsd(top.usd_at_stake)}, {owner(top)}).</>
-          : "Nothing is broken right now: every incident is resolved."}</p>
-      </div><Link className="btn" to="/opportunities">Chronic leaks: Opportunities</Link></div>
+      {/* the head counts the unresolved incidents, their $ and where to start, so the lede is only the way to the chronic ones */}
+      <GrowthHead title="Incidents" of={(c) => incidentsGrowth(c, data, NOW.toISOString())}>
+        <div className="head"><Link className="btn" to="/opportunities">Chronic leaks: Opportunities</Link></div>
+      </GrowthHead>
 
       <div className="inc-filters" role="group" aria-label="Filter incidents">
         <div className="filters" role="group" aria-label="Status">{VIEWS.map(([k, label, f]) => <Filter key={k} k="status" v={k === "unresolved" ? null : k} label={label} n={count(f)} />)}</div>
@@ -282,7 +281,7 @@ export default function Incidents() {
                 <span className="inc-cause">{causeLine(i)}</span>
                 <span className="inc-meta">{[channelName(i.channel) || "Signals", toolName(i.source_tool)].filter(Boolean).join(", ")}
                   <span className="sep">first seen <Time iso={i.first_seen} />, last seen <Time iso={i.last_seen} /></span></span>
-                <span className="inc-do"><span className="k">Next</span>{i.actions[0]}</span>
+                <span className="inc-do"><span className="k">Next</span>{plain(i.actions[0])}</span>
               </span>
               <span className="inc-trend">{i.series ? <Spark d={i.series} base={i.cause.base} /> : <span className="inc-spark none">no series</span>}</span>
               <span className="inc-usd" title={moneyMath(i.units, i.unit, i.usd_per_unit, i.usd_at_stake)}><b>{fmtUsd(i.usd_at_stake)}</b><span className="note">at stake</span></span>

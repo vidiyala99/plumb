@@ -49,7 +49,8 @@ export function channelOf(evs: Row[]) {
 
 /** traces.py segment: (team, vertical) from the earliest HubSpot contact row; funnel_of: the channel funnel. */
 export function segmentOf(evs: Row[]): [string | null, string | null] {
-  const c = evs.find((e) => e.source.system === "hubspot" && e.fields.action === "contact_created")?.raw.row ?? {};
+  const c = evs.find((e) => e.source.system === "hubspot" && e.fields.action === "contact_created")?.raw.row;
+  if (!c) return [evs.find((e) => e.fields?.action === "contact_created" && e.fields.owner_team)?.fields.owner_team ?? null, null]; // agent bridge
   return [c.owner_team ?? null, c.industry ?? null];
 }
 /** traces.py funnel_of: a badge scan is an event; else the HubSpot source (any other known one is inbound); else the
@@ -193,7 +194,7 @@ export async function traceFor(key: CryptoKey, project: string, person: string |
   const [base, stallAt] = outcomeBase(evs, acct);
   const trace: Row = { id: tid, kind, project, person, account: evs[0].account_key,
     name: person ? badge.person_name || contactName(evs) || person : "Unattributed events", company: badge.company ?? null,
-    rating: badge.rating ?? null, start, end, span_count: kids.length + 1, error_count: kids.filter((s) => s.status === "error").length,
+    rating: evs.find((e) => e.event_name === "badge_scan" && e.fields.rating)?.fields.rating ?? null, start, end, span_count: kids.length + 1, error_count: kids.filter((s) => s.status === "error").length,
     llm_calls: kids.filter((s) => s.run_type === "llm").length, tokens: kids.reduce((a, s) => a + s.tokens, 0),
     cost_usd: pyRound(kids.reduce((a, s) => a + s.cost_usd, 0), 6), status: st, stages, current_stage: path.at(-1)![0],
     channel: channelOf(evs), deal: null };

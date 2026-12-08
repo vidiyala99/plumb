@@ -14,6 +14,7 @@ import Playground from "./pages/Playground";
 import Overview from "./pages/Overview";
 import Incidents from "./pages/Incidents";
 import Opportunities from "./pages/Opportunities";
+import Sends from "./pages/Sends";
 
 // Old vanilla pages (portal/app/*.html) and their ?/# deep links: send each to its route, query and hash kept.
 export function legacy(pathname: string, search: string, hash: string): string | null {
@@ -70,6 +71,8 @@ export const routes: RouteObject[] = [
     { path: "/projects", element: <Moved to="/overview" /> },
     { path: "/accounts", element: <Moved to="/traces" /> }, // the nav says Accounts; the page lives at /traces
     { path: "/traces", element: <Traces /> },
+    { path: "/channels/:channel", element: <Sends /> },
+    { path: "/channels/:channel/sends", element: <Sends /> },
     { path: "/traces/:id", element: <Trace /> },
     { path: "/evaluators", element: <Evaluators /> },
     { path: "/evaluators/new", element: <NewEvaluator /> },

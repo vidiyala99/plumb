@@ -316,3 +316,34 @@ export function segmentFilters(a: Q, w: string[], p: unknown[], now: string, fun
     w.push(`(${or.join(" OR ")})`);
   }
 }
+
+/** GET /channels/{channel}/sends: the send_stats rows behind a channel's tool stages (kind agg), by tool and campaign,
+ *  each with its days. The tools report these as daily counts per campaign, not per email, so this is the finest
+ *  breakdown there is; every total equals the stage value /channels shows. Null for an unknown channel. */
+const SEND_EXTRA: Record<string, string> = { bounced: "Bounced", unsub: "Unsubscribed", spam: "Spam complaints", impressions: "Impressions" };
+const HEALTH: Record<string, true> = { bounced: true, unsub: true, spam: true };
+export async function sends(c: Ctx, ch: string) {
+  const spec = FUNNELS[ch];
+  if (!spec) return null;
+  const rows = (await c.db.prepare(`SELECT body FROM log WHERE ws = ? AND kind = 'event' AND json_extract(body, '$.event_name') = 'send_stats'
+    AND json_extract(body, '$.fields.channel') = ? ORDER BY seq`).bind(c.ws, ch).all<{ body: string }>()).results.map((r) => JSON.parse(r.body).fields as Row);
+  // the funnel's own steps first, then any other count the tool sent (list health: bounced, unsub, spam; impressions)
+  const metrics = spec.stages.filter(([, , kind]) => kind === "agg").map(([key, label]) => ({ key, label, health: false }));
+  const extra = [...new Set(rows.flatMap((f) => Object.keys(f).filter((k) => typeof f[k] === "number" && !metrics.some((m) => m.key === k))))].sort();
+  metrics.push(...extra.map((key) => ({ key, label: SEND_EXTRA[key] ?? key.replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase()), health: key in HEALTH })));
+  const pick = (f: Row) => Object.fromEntries(metrics.map((m) => [m.key, f[m.key] ?? 0]));
+  const add = (a: Row, f: Row) => { for (const m of metrics) a[m.key] = m.key === "spend_usd" ? pyRound(a[m.key] + (f[m.key] ?? 0), 2) : a[m.key] + (f[m.key] ?? 0); };
+  const zero = () => Object.fromEntries(metrics.map((m) => [m.key, 0]));
+  const totals: Row = zero(), groups = new Map<string, Row>();
+  for (const f of rows) {
+    add(totals, f);
+    const k = `${f.tool}\u0000${f.campaign}`;
+    const g = groups.get(k) ?? groups.set(k, { tool: f.tool ?? null, campaign: f.campaign ?? null, ...zero(), days: [] }).get(k)!;
+    add(g, f);
+    g.days.push({ day: f.day, ...pick(f) });
+  }
+  const first = metrics[0]?.key;
+  const campaigns = [...groups.values()].map((g) => ({ ...g, days: g.days.sort((a: Row, b: Row) => (a.day < b.day ? 1 : -1)) }))
+    .sort((a, b) => (first ? b[first] - a[first] : 0) || String(a.campaign).localeCompare(String(b.campaign)));
+  return { channel: ch, label: spec.label, metrics, totals, rows: rows.length, campaigns };
+}

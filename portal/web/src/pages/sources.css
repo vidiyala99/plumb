@@ -2,6 +2,8 @@
    (the coverage sentence and its strip) wins the first screen; tool tiles are white blocks lifted by the tinted shadow;
    type comes only from the app.css roles (--t-*). */
 .src { display: grid; gap: var(--sec); font-variant-numeric: tabular-nums; }
+/* the growth head sits in .src's 32px grid gap, so it drops its own bottom margin */
+.src > .sd-top { margin: 0; }
 .src > * { min-width: 0; }
 .src .btn { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
 .src .btn:hover { border-color: var(--ink3); }
@@ -9,8 +11,6 @@
 .src .btn.primary:hover { border-color: var(--late); filter: brightness(0.94); }
 .src .late { color: var(--late); }
 .src .mu { color: var(--ink3); font: var(--t-meta); margin: 0; }
-.src-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 24px; flex-wrap: wrap; }
-.src-head h1 { font: var(--t-page); letter-spacing: -0.015em; }
 
 /* the outcome: covered pipeline, the biggest gap, and one strip of channels sized by their $ */
 .src-cov { background: var(--sheet); border-radius: 16px; padding: 24px 28px 26px; box-shadow: 0 0 0 1px var(--hair), var(--lift); }

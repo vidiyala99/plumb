@@ -10,6 +10,8 @@ import { fmtUsd, fmtNum, type Issue } from "../lib/money";
 import { loadModel } from "../lib/model";
 import { useLoad, Problem, Skel, Time } from "../shell";
 import { Chip, PeekLink, STATUS, Sheet, channelName, moneyMath, usePeek, type Inc } from "./Incidents";
+import { GrowthHead } from "../components/GrowthHead";
+import { opportunitiesGrowth } from "../lib/growth";
 import "../incidents.css";
 
 type Trace = { id: string; name: string | null; company: string | null; start: string };
@@ -28,7 +30,7 @@ async function load() {
     incident: inc.find((x) => x.id === i.id.replace(/^warn:/, "")) || null,
     label: i.id.startsWith("leak:") ? `${channelName(i.channel)}: ${i.behind}` : i.title,
   }));
-  return { opps, sample: model.from === "fixture" };
+  return { opps, inc, sample: model.from === "fixture" };
 }
 
 const isSignal = (o: Opp) => o.id.startsWith("signal:");
@@ -77,12 +79,13 @@ export default function Opportunities() {
   const opps = data.opps.map((o, k) => ({ ...o, leads: counts?.[k] ?? null })), top = opps[0], open = opps.find((o) => o.id === peek.open);
   return (
     <div className="inc">
-      <div className="head"><div>
-        <h1>Opportunities</h1>
-        <p className="sub inc-lede">{top
-          ? <>{fmtNum(opps.length)} fixes worth <b>{fmtUsd(opps.reduce((n, o) => n + o.usd, 0))}</b> pipeline, ranked by $. Start with <PeekLink id={`opp:${top.id}`}>{top.label.replace(/\.$/, "")}</PeekLink> ({fmtUsd(top.usd)}).</>
+      {/* the head's lever is the top fix, so the lede no longer repeats "Start with" it */}
+      <GrowthHead title="Opportunities" of={(ch) => opportunitiesGrowth(ch, data.inc)}>
+        <div className="head"><p className="sub inc-lede">{top
+          ? <>{fmtNum(opps.length)} fixes worth <b>{fmtUsd(opps.reduce((n, o) => n + o.usd, 0))}</b> pipeline, ranked by $.</>
           : "No chronic leak is costing pipeline right now."}{data.sample && <> Demo data.</>}</p>
-      </div><Link className="btn" to="/incidents">What broke: Incidents</Link></div>
+        <Link className="btn" to="/incidents">What broke: Incidents</Link></div>
+      </GrowthHead>
 
       <section className="sheet inc-list" aria-label="Opportunities, ranked by pipeline at stake">
         {opps.length ? <ol>{opps.map((o, k) => (

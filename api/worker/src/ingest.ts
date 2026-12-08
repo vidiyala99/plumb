@@ -48,7 +48,9 @@ export const INGEST_SCHEMA = {
       "the lead came through: email_marketing | outbound | events | paid | inbound | unattributed; a lead with none is unattributed. A deal: " +
       "deal_created with deal = your CRM's deal id, amount (a number), currency (ISO code, e.g. USD), stage, close_date, by = its owner, " +
       "owner_team = the owner's team, person_key = its main contact; each later stage move is a stage_changed row with the same deal and " +
-      "the new stage (closedwon / won and closedlost / lost close it; lost_reason on the lost one). Deals count in pipeline $ and won $ " +
+      "the new stage (closedwon / won and closedlost / lost close it; lost_reason on the lost one). A lead's own stage: stage_changed " +
+      "with no deal; salesqualifiedlead, opportunity, customer or evangelist counts as qualified, unqualified as marked unqualified. " +
+      "owner_team on contact_created = the lead owner's team (Plumb splits leads by it). Deals count in pipeline $ and won $ " +
       "under their contact's channel. email: {action: sent | replied | opened | forwarded | received, subject, text, by}. meeting: {action, text, by?, campaign?}. " +
       "call: {text, duration_s, by, excerpts: [{at_s, speaker, text}]}. by = the rep's name or null; campaign = the lead source or null. " +
       "send_stats (one tool's counts for one campaign and day; person_key and account_key null; unit aggregate): {channel: email_marketing | " +

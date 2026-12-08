@@ -15,6 +15,8 @@ import { DatasetList, DatasetDetail } from "./Datasets";
 import { learned, nextAction, TRUST_OK, type Act } from "./evaluators.logic.ts";
 import { Pair } from "./Experiments";
 import { fmtUsd } from "../lib/money";
+import { GrowthHead } from "../components/GrowthHead";
+import { evaluatorsGrowth } from "../lib/growth";
 import "./evaluators.css";
 
 // A pass-rate bar: the filled part is the share passed; the number sits beside it, never color alone.
@@ -97,10 +99,9 @@ function List() {
   const cols = measured.length ? " meet" : "";
   return (
     <Stagger className="ev">
-      <StaggerItem className="ev-head">
-        <h1>Evaluators</h1>
-        <Link className="btn" to={`/evaluators/new?project=${project()}`}>New check</Link>
-      </StaggerItem>
+      <StaggerItem><GrowthHead title="Evaluators" of={(ch) => evaluatorsGrowth(ch, evs.map((e: any) => ({ ...e, title: evName(e) })))}>
+        <p className="sd-act"><Link className="btn" to={`/evaluators/new?project=${project()}`}>New check</Link></p>
+      </GrowthHead></StaggerItem>
       <StaggerItem as="section" className="ev-now" aria-labelledby="ev-out">
         <div className="lead">
           {measured.length

@@ -14,10 +14,15 @@ import { lead, lanes, quant } from "../lib/charts.js";
 import { Chart, Html, Limits, Problem, Skel, Time, useLoad } from "../shell";
 import { EASE, Stagger, StaggerItem } from "../motion";
 import { DsAdd } from "../components/DsAdd";
+import { GrowthHead } from "../components/GrowthHead";
+import { toolName } from "./Incidents";
+import { traceGrowth } from "../lib/growth";
 import "../accounts.css";
 
 const TABS = [["preview", "Preview"], ["metadata", "Metadata"], ["grades", "Grades"]];
 type Span = any;
+// a source tool's plain name: the trace names (segment -> Product), else the incident names (google-ads -> Google Ads)
+const srcName = (s: string | null) => (!s ? undefined : nm("source", s) !== s ? nm("source", s) : toolName(s) ?? s);
 
 function flatten(root: Span) {
   const out: Span[] = [];
@@ -77,11 +82,13 @@ export default function Trace() {
   useEffect(() => { document.title = "Trace, Plumb"; }, []);
   const d = useLoad(async () => {
     const r = await api.trace(id!);
-    const [cohort, acc] = await Promise.all([getAll("/traces", { project: r.trace.project }).then((x: any[]) => x.map(lead)), allAccounts().catch(() => null)]);
+    // peers: the leads from this lead's source tool, which the growth head compares it with (an unknown source has none)
+    const [cohort, acc, peers] = await Promise.all([getAll("/traces", { project: r.trace.project }).then((x: any[]) => x.map(lead)), allAccounts().catch(() => null),
+      r.trace.source_tool ? getAll("/traces", { source_tool: r.trace.source_tool }).catch(() => []) : Promise.resolve([])]);
     const spans = flatten(r.root);
     const byTime = [...spans].sort((a, b) => a.start.localeCompare(b.start));
     const gapH: Record<string, number> = Object.fromEntries(byTime.map((s, n) => [s.id, n ? (+new Date(s.start) - +new Date(byTime[n - 1].start)) / 36e5 : 0]));
-    return { r, cohort, spans, gapH, maxGap: Math.max(...Object.values(gapH), 1 / 60), acct: acc && accountOf(acc.items, r.trace), demo: acc?.from === "sample" };
+    return { r, cohort, spans, gapH, maxGap: Math.max(...Object.values(gapH), 1 / 60), acct: acc && accountOf(acc.items, r.trace), demo: acc?.from === "sample", peers };
   }, [id]);
   // On first draw, scroll the span list so the selected span is in view.
   useEffect(() => {
@@ -91,7 +98,7 @@ export default function Trace() {
   if (!id) return <Navigate to="/traces" replace />;
   if (d.error) return <Problem error={d.error} />;
   if (!d.data) return <Skel />;
-  const { r, cohort, spans, gapH, maxGap, acct, demo } = d.data, t = r.trace, me = lead(t);
+  const { r, cohort, spans, gapH, maxGap, acct, demo, peers } = d.data, t = r.trace, me = lead(t);
   const sel = spans.find((s) => s.id === p.get("observation")) || spans.find((s) => s.run_type === "llm") || spans[0];
   const tab = TABS.some(([k]) => k === p.get("tab")) ? p.get("tab")! : "preview";
   const title = spans.find((s) => s.run_type === "badge_scan")?.outputs?.title;
@@ -99,6 +106,8 @@ export default function Trace() {
   const byEv: Record<string, boolean[]> = {};
   for (const f of spans.flatMap((s) => s.feedback)) (byEv[f.evaluator] ||= []).push(f.passed);
   const median = (k: string) => quant(cohort.map((x: any) => x.stages[k]).filter((v: any) => v != null), 0.5);
+  // the head's yardstick when no 5 leads from the same source moved on: the project's median time to the next milestone
+  const ms: "reply" | "meeting" = me.stages.reply == null ? "reply" : "meeting", typ = median(ms);
 
   // Spans paginate in the URL like every list (10 a page); a page that does not hold the selected span still links to it.
   const per = Math.min(100, +(p.get("srows") || 0) || 10), pages = Math.max(1, Math.ceil(spans.length / per));
@@ -117,14 +126,16 @@ export default function Trace() {
   return (
     <Stagger>
       <StaggerItem className="crumbs"><Link to="/traces">Accounts</Link>{acct && acct.id !== t.id && <> / <Link to={demo ? `/traces?q=${encodeURIComponent(acct.account)}` : `/traces/${encodeURIComponent(acct.id)}`}>{acct.name}</Link></>} / {t.name}</StaggerItem>
-      <StaggerItem className="head"><div><h1>{t.name}</h1><p className="sub">{title ? title + " at " : ""}{t.company || "No company"}{t.rating ? ", rated " + t.rating + " at the booth" : ""}</p>
+      {/* the headline is why this lead stalled; the lead's name moves into the line under it (and stays in the crumbs) */}
+      <StaggerItem className="head"><div><GrowthHead title={t.name} of={(ch) => traceGrowth(ch, t, peers, { src: srcName(t.source_tool), stage: (k) => nm("stage", k), typical: typ == null ? undefined : { stage: ms, hours: typ } })}>
+        <p className="sub"><b>{t.name}</b>, {title ? title + " at " : ""}{t.company || "No company"}{t.rating ? ", rated " + t.rating + " at the booth" : ""}</p>
         {/* The outcome first: the account's open incident and its $ (briefs/HANDOFF.md 22:48 item 4). */}
         <p className="tr-stake">{t.deal
           ? <>This deal: <b>{t.deal.amount != null ? fmtUsd(t.deal.amount) : "no amount"}</b>, {t.outcome === "won" ? "won" : t.outcome === "lost" ? `lost: ${t.deal.lost_reason || "no reason given"}` : "open"}.{" "}</>
           : acct && <>{acct.name}: <b>{acct.deals ? fmtUsd(acct.pipeline_usd) : "no deal yet"}</b>{acct.deals ? " pipeline" : ""}{acct.deal_outcome === "lost" ? `, lost: ${acct.lost_reason}` : acct.deal_outcome === "won" ? `, ${fmtUsd(acct.won_usd)} won` : ""}.{" "}</>}
           {acct ? (acct.incident ? <>Part of <Link to={`/traces?peek=incident:${encodeURIComponent(acct.incident.id)}`}>{acct.incident.title.replace(/\.$/, "")}</Link>, <b className="late">{fmtUsd(acct.incident.usd_at_stake)}</b> at stake.</> : "In no open incident.")
             : !t.deal && "No account on file for this lead."}
-          {acct && demo && <span className="note"> Account from demo data.</span>}</p>
+          {acct && demo && <span className="note"> Account from demo data.</span>}</p></GrowthHead>
         <details className="tr-run"><summary>Run details</summary><div className="meta">Entered <Time iso={t.start} /><span><b>{spans.length}</b> spans</span><span><b>{t.llm_calls}</b> LLM calls</span><span><b>{t.tokens}</b> tokens</span><span><b>{money(t.cost_usd)}</b></span>{t.error_count ? <span className="err"><b>{t.error_count}</b> errors</span> : null}<span>Outcome: <b>{nm("outcome", t.outcome)}</b></span> <span className="mono">{t.id}</span></div></details></div></StaggerItem>
       <StaggerItem>
         <div className="grades">{Object.keys(byEv).length ? Object.entries(byEv).map(([e, v]) => <span key={e} className={"grade" + (v.every(Boolean) ? "" : " bad")}>{nm("evaluator", e)}: {v.filter(Boolean).length}/{v.length}</span>) : <span className="note">No grades on this lead yet</span>}</div>

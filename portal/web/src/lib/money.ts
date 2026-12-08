@@ -21,7 +21,13 @@ export const fmtPct = (r: number) => `${Math.round(r * 1000) / 10}%`;
 
 // ---------- the model ----------
 export type Drill = { href: string; api: Record<string, string> }; // href: the Traces page; api: the same filter for GET /traces
-export type Stage = { key: string; label: string; n: number; conv: number | null; caveat: string | null };
+export type Stage = { key: string; label: string; n: number; conv: number | null; caveat: string | null; href: string };
+// Where a funnel step's number opens: a tool count (kind agg) opens the campaign-by-day breakdown it sums, a lead step
+// opens the leads that reached it (GET /traces funnel_stage, api/openapi.yaml /channels).
+// Every funnel step opens the channel's funnel page on that step (pages/Sends.tsx): a tool count's campaign-by-day split,
+// or for a lead step its arrivals, timing, who waits there and where they come from (owner 2026-12-08 08:31).
+export const stageHref = (channel: string, s: { key: string; kind: string }) =>
+  `/channels/${encodeURIComponent(channel)}?step=${encodeURIComponent(s.key)}`;
 export type Status = "nodata" | "leaking" | "warning" | "watch" | "healthy";
 export type Leak = { from: string; to: string; rate: number; base: number; meetings: number; usd: number; significant: boolean; note: string | null; drill: Drill & { label: string } };
 export type Issue = { id: string; title: string; channel: string | null; usd: number; units: number; unit: string; usdPerUnit: number; behind: string; drill: Drill; replay: string | null };
@@ -104,7 +110,7 @@ export function fromApi(d: any, now: Date): Model {
   const channels = d.channels.filter((c: any) => c.channel !== "unattributed" || c.stages.some((s: any) => s.value) || c.outcome?.pipeline_usd)
     .map((c: any) => {
     const st: Stage[] = c.stages.filter((s: any) => !STAGE_MONEY.has(s.kind) && s.key !== "spend_usd")
-      .map((s: any, i: number) => ({ key: s.key, label: s.label, n: s.value, conv: i ? s.conv ?? null : null, caveat: s.reliability }));
+      .map((s: any, i: number) => ({ key: s.key, label: s.label, n: s.value, conv: i ? s.conv ?? null : null, caveat: s.reliability, href: stageHref(c.channel, s) }));
     const name = (k: string) => st.find((s) => s.key === k)?.label || label(k);
     const l = c.leak, sig = l?.significance;
     const act = l?.actions?.find((a: any) => a.kind === "drill");

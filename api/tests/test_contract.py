@@ -1616,6 +1616,33 @@ class W_AgentBridge(unittest.TestCase):
         self.assertEqual(get("/meta", "agent")["rows_by_source"], dict(bysys), "each Sources tile's own row count")
         self.assertEqual(bysys["pipedrive"], 5)
 
+    def test_g_an_event_list_keeps_hot_team_and_qualified_and_equals_the_python_engine(self):
+        """briefs/aws-list-readiness.md: a re:Invent scan list plus her CRM's follow-up as drafts. Hot on any scan stays Hot,
+        the contact's owner_team is the lead's team, and a lead stage_changed draft (no deal) counts in Lead health."""
+        scan = lambda ref, who, at, rating: {"event_name": "badge_scan", "system": "reinvent", "source_ref": ref, "person_key": who,
+                                             "unit": "scan", "occurred_at": at, "fields": {"person_name": "Ana Abara", "title": "CTO",
+                                             "company": "Acorn", "employees": None, "rating": rating, "campaign": "reinvent-2026-booth"}}
+        crm_row = lambda ref, who, at, **f: {"event_name": "crm", "system": "hubspot-export", "source_ref": ref, "person_key": who,
+                                             "unit": "state", "occurred_at": at, "fields": {"text": f["action"], "stage": None, "by": None,
+                                                                                            "campaign": None, **f}}
+        rows = [scan("reinvent:lead:1", "ana@acorn.example", "2026-12-01T17:00:00Z", None),
+                scan("reinvent:lead:2", "ana@acorn.example", "2026-12-02T18:00:00Z", "Hot"),
+                crm_row("hx:contact:7", "ana@acorn.example", "2026-12-05T09:00:00Z", action="contact_created", owner_team="Jordan Pike"),
+                crm_row("hx:contact:7:lifecyclestage:salesqualifiedlead", "ana@acorn.example", None, action="stage_changed", stage="salesqualifiedlead"),
+                scan("reinvent:lead:3", "bo@birch.example", "2026-12-01T18:00:00Z", None),
+                crm_row("hx:contact:8:leadstatus:unqualified", "bo@birch.example", None, action="stage_changed", stage="Unqualified")]
+        r = tool("ingest_rows", {"rows": rows}, ws="agent")
+        self.assertFalse(r["isError"], r)
+        people = lambda q: {t["person"] for t in all_pages("/traces?channel=events&" + q, ws="agent")}
+        self.assertEqual(people("qualified=yes"), {"ana@acorn.example"})
+        self.assertEqual(people("qualified=unqualified"), {"bo@birch.example"})
+        self.assertEqual(people("rating=Hot"), {"ana@acorn.example"})
+        ana = next(t for t in all_pages("/traces?channel=events", ws="agent") if t["person"] == "ana@acorn.example")
+        self.assertEqual((ana["rating"], ana["team"], ana["funnel"]), ("Hot", "Jordan Pike", "events"))
+        _, ws = python_readout("agent")
+        py = next(t for t in ws["traces"] if t["person"] == "ana@acorn.example")
+        self.assertEqual((py["rating"], py["team"]), (ana["rating"], ana["team"]), "the Python engine agrees")
+
     def test_e_writes_need_the_token_and_the_public_demo_stays_read_only(self):
         body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "ingest_rows", "arguments": {"rows": self.rows}}}
         h = {"MCP-Protocol-Version": "2025-11-25", "accept": "application/json, text/event-stream"}

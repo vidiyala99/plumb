@@ -157,3 +157,24 @@ class SlowStepLeak(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EventList(unittest.TestCase):
+    """briefs/aws-list-readiness.md: an AWS re:Invent lead report plus her HubSpot contacts export, as drafts."""
+
+    def scan(self, ref, person, at, rating):
+        f = {"person_name": "Ana Abara", "title": "CTO", "company": "Acorn", "employees": None, "rating": rating, "campaign": "reinvent-2026-booth"}
+        return draft("badge_scan", f, ref, person, at, system="reinvent", unit="scan")
+
+    def test_a_hot_at_the_booth_stays_hot_after_a_session_rescan(self):
+        evs = [self.scan("reinvent:lead:1", "ana@acorn.io", "2026-06-01T10:00:00Z", None),
+               self.scan("reinvent:lead:2", "ana@acorn.io", "2026-06-01T12:00:00Z", "Hot")]
+        trs, _, _ = readout(evs)
+        self.assertEqual([t["rating"] for t in trs if t["person"]], ["Hot"])
+
+    def test_b_a_drafts_owner_team_is_the_leads_team(self):
+        evs = [self.scan("reinvent:lead:1", "ana@acorn.io", T0, None),
+               draft("crm", crm("contact_created", by="Jordan", owner_team="Jordan"), "hs:contact:7", "ana@acorn.io", T0, unit="contact"),
+               self.scan("reinvent:lead:3", "bo@birch.io", T0, None)]
+        trs, _, _ = readout(evs)
+        self.assertEqual({t["person"]: t["team"] for t in trs if t["person"]}, {"ana@acorn.io": "Jordan", "bo@birch.io": None})

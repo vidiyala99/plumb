@@ -11,6 +11,8 @@ import { TOOLS, assign, coverage, lead, askOf, bridgePrompt, mcpCmd, type Tool }
 import { useLoad, useMeta, Problem, Skel, Time } from "../shell";
 import { Expand } from "../motion";
 import EmptyState from "../components/EmptyState";
+import { GrowthHead } from "../components/GrowthHead";
+import { sourcesGrowth, type Meta } from "../lib/growth";
 import "./sources.css";
 
 type Line = { err?: boolean; text: ReactNode };
@@ -110,14 +112,14 @@ function Tile({ r, hs, open, toggle, reloadHs }: { r: Row; hs: HsState; open: bo
   );
 }
 
-// The 10-second read (briefs/ten-second-rule.md): one headline, one bar, then the tiles that light up.
-function Coverage({ m, rows }: { m: Model; rows: Row[] }) {
-  const c = coverage(m), on = rows.filter((r) => r.state !== "off").length;
+// The 10-second read (briefs/ten-second-rule.md): the growth head states the count and the gap, so this is the bar
+// that draws them, then the tiles that light up.
+function Coverage({ m }: { m: Model }) {
+  const c = coverage(m);
   const gap = c.byChannel.filter((x) => x.pipeline - x.covered > 0.5).sort((a, b) => (b.pipeline - b.covered) - (a.pipeline - a.covered))[0];
   const share = c.total ? c.covered / c.total : 0;
   return (
-    <section className="src-cov" aria-labelledby="h-cov">
-      <h2 id="h-cov" className="src-big">{on} of {rows.length} sources connected, covering {usd(c.covered)} of pipeline</h2>
+    <section className="src-cov" aria-label="Pipeline covered by a connected source">
       <div className="src-bar" role="img" aria-label={`${usd(c.covered)} of ${usd(c.total)} pipeline covered, ${usd(c.missing)} not covered`}>
         <i style={{ width: `${share * 100}%` }} />
       </div>
@@ -133,8 +135,9 @@ export default function Sources() {
   const { data: m, error } = useLoad(loadModel, []);
   // Rows already in this workspace (GET /meta log_rows: events are what her tools and agent sent). shortcut: one total,
   // not per tool; split it per tile once /meta or /channels returns rows per source system.
-  const inRows = Number((useMeta()?.log_rows as Record<string, number> | undefined)?.event) || 0;
+  const meta = useMeta(), inRows = Number((meta?.log_rows as Record<string, number> | undefined)?.event) || 0;
   const [open, setOpen] = useState<Set<string>>(() => new Set(hash ? [hash.slice(1)] : [])); // /sources#apollo opens its steps
+  useEffect(() => { if (hash) setOpen((s) => new Set(s).add(hash.slice(1))); }, [hash]); // also from the head's start, on this page
   useEffect(() => { if (m && hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [m, hash]);
 
   const [hs, setHs] = useState<HsState>({ line: { text: "" }, connected: false, revoked: false });
@@ -157,9 +160,9 @@ export default function Sources() {
   const rows = TOOLS.map((t) => summarize(t, own.get(t.key)!, m, hs));
   return (
     <div className="src">
-      <div className="src-head"><h1>Sources</h1>
-        <p className="mu">{m.from === "api" && m.asOf ? <>Rows as of <Time iso={m.asOf} /></> : "Demo data"}</p></div>
-      {{ coverage: <Coverage m={m} rows={rows} />,
+      <GrowthHead title="Sources" of={meta && "rows_by_source" in meta ? (ch) => sourcesGrowth(ch, meta as unknown as Meta, rows.filter((r) => r.state !== "off").length) : null}>
+        <p className="mu">{m.from === "api" && m.asOf ? <>Rows as of <Time iso={m.asOf} /></> : "Demo data"}</p></GrowthHead>
+      {{ coverage: <Coverage m={m} />,
         rows: <EmptyState title={`${fmtNum(inRows)} rows in, no pipeline $ yet`}>Your leads and activities are in: see them under <Link to="/traces?view=leads">Accounts</Link>. Coverage by source shows here once deals with an amount arrive, from HubSpot or through your agent.</EmptyState>,
         none: <EmptyState title="No pipeline from any source yet">Connect HubSpot or send rows through your agent; coverage shows here once deals arrive.</EmptyState> }[lead(m, inRows)]}
       <div className="src-tiles">

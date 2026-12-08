@@ -12,8 +12,9 @@
 .ov .late { color: var(--late); }
 .ov .mu, .ov-peek .mu { color: var(--ink3); font: var(--t-meta); }
 .ov-on { outline: 2px solid var(--late); outline-offset: -2px; background: var(--sel) !important; }
-.ov-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 24px; flex-wrap: wrap; }
-.ov-head h1 { font: var(--t-page); letter-spacing: -0.015em; }
+/* the growth head sits in .ov's 32px grid gap, so it drops its own bottom margin */
+.ov > .sd-top { margin: 0; }
+.ov > .sd-top .mu { margin-bottom: 0; }
 .ov-h { font: var(--t-section); letter-spacing: -0.01em; margin: 0 0 14px; display: flex; align-items: baseline; gap: 8px 12px; flex-wrap: wrap; color: var(--ink); }
 .ov-h .tot { margin-left: auto; font: var(--t-meta); font-weight: 600; color: var(--ink2); }
 .ov-sh { font: var(--t-meta); font-weight: 600; color: var(--ink2); margin: 20px 0 8px; }
@@ -34,6 +35,9 @@
 .ov-now .btns { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .ov-then { grid-column: span 4; align-self: center; border-left: 1px solid var(--hair); padding-left: 24px; min-width: 0; }
 .ov-then ol { list-style: none; margin: 0; padding: 0; }
+/* Next up on its own (the growth head carries the first item): one column, no divider */
+.ov-now .ov-then.solo { grid-column: 1 / -1; border: 0; padding: 0; max-width: 64ch; }
+.ov-then.solo .ov-sh { margin-top: 0; }
 .ov-then a { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 6px 8px; margin: 0 -8px; border-radius: 6px; text-decoration: none; color: var(--ink2); font: var(--t-meta); }
 .ov-then a:hover { background: var(--hover); color: var(--ink); }
 .ov-then b { color: var(--ink); font: var(--t-label); white-space: nowrap; }
@@ -189,7 +193,7 @@
 @media (max-width: 960px) {
   .ov-c7, .ov-c5 { grid-column: 1 / -1; }
   .ov-now .lead, .ov-then { grid-column: 1 / -1; }
-  .ov-then { border-left: 0; padding-left: 0; border-top: 1px solid var(--hair); padding-top: 12px; }
+  .ov-then:not(.solo) { border-left: 0; padding-left: 0; border-top: 1px solid var(--hair); padding-top: 12px; }
 }
 @media (max-width: 760px) {
   .ov-now { padding: 18px 18px 20px; }

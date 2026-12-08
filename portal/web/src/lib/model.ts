@@ -18,6 +18,16 @@ export function loadModel(): Promise<Model> {
   return cached;
 }
 
+// The raw GET /channels answer the growth heads read (lib/growth.ts), one load per workspace and token. No demo
+// fallback: a head whose channels do not load shows its page title and nothing else.
+let rawCached: Promise<unknown> | null = null, rawKey = "";
+export function loadChannels<T = unknown>(): Promise<T> {
+  const k = settings().ws + " " + settings().token;
+  if (k !== rawKey) { rawKey = k; rawCached = null; }
+  rawCached ??= api.channels().catch((e: unknown) => { rawCached = null; throw e; });
+  return rawCached as Promise<T>;
+}
+
 export function useModel(): Model | null {
   const [m, set] = useState<Model | null>(null);
   // A failed load (her workspace, no answer) leaves m null: these blocks stay empty rather than show the demo's $.

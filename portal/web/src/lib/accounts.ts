@@ -16,7 +16,7 @@ export type Account = {
 // alert=any, a check fired on the lead).
 export const FILTERS: Record<string, string> = {
   channel: "Channel", source_tool: "Tool", team: "Team", vertical: "Vertical", funnel_stage: "Funnel step", signal_type: "Signal",
-  warning: "Warning", start_after: "Entered after", project: "Event", at: "Now at", late: "Stuck", q: "Search",
+  warning: "Warning", start_after: "Entered after", project: "Event", at: "Now at", late: "Stuck", q: "Search", deals: "Deals", outcome: "Leads", qualified: "CRM", evaluator_failing: "Failing check",
 };
 export type Chip = { key: string; label: string };
 
@@ -26,7 +26,7 @@ export function filtersOf(p: URLSearchParams, name: (key: string, value: string)
   for (const k of Object.keys(FILTERS)) {
     const v = p.get(k);
     if (!v) continue;
-    if (k === "at") api.stage = v; else if (k === "late") api.alert = "any"; else api[k] = v;
+    if (k === "at") api.stage = v; else if (k === "late") api.alert = "any"; else if (k !== "deals") api[k] = v; // deals: the page filters by deal_outcome itself
     chips.push({ key: k, label: k === "late" ? FILTERS.late : `${FILTERS[k]}: ${name(k, v)}` });
   }
   return { api, chips };

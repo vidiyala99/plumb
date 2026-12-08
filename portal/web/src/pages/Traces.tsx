@@ -8,7 +8,9 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { nm, withParams, pageParams, pager } from "../lib/ui.js";
 import { fmtUsd as usd, fmtNum } from "../lib/money";
 import { filtersOf, summary, type Account } from "../lib/accounts.ts";
-import { loadAccounts, allDeals, type Loaded } from "../lib/accounts.load.ts";
+import { loadAccounts, allAccounts, allDeals, type Loaded } from "../lib/accounts.load.ts";
+import { accountsGrowth } from "../lib/growth.ts";
+import { GrowthHead } from "../components/GrowthHead";
 import { Html, Problem, Skel, Time, useLoad } from "../shell";
 import { Stagger, StaggerItem } from "../motion";
 import { PeekLink, Sheet, usePeek, channelName, toolName } from "./Incidents";
@@ -21,8 +23,9 @@ const plural = (n: number, w: string) => `${fmtNum(n)} ${n === 1 ? w : w === "pe
 const label = (s: string) => s.replace(/_/g, " ").toLowerCase().replace(/^./, (x) => x.toUpperCase());
 const TOOLS: Record<string, string> = { hubspot: "HubSpot forms", "linkedin-ads": "LinkedIn Ads" };
 const tool = (t: string | null) => (t && toolName(t) === t ? TOOLS[t] || label(t) : toolName(t));
-const say = (k: string, v: string) => k === "channel" ? channelName(v)! : k === "source_tool" ? tool(v)! : k === "project" ? nm("project", v)
-  : k === "at" ? v.split(",").map((s) => nm("stage", s)).join(", ") : k === "team" || k === "q" ? v : label(v);
+const SAY: Record<string, string> = { stalled_first_email: "emailed, no reply", no_first_email: "never contacted", yes: "qualified", unqualified: "marked unqualified" };
+const say = (k: string, v: string) => (k === "outcome" || k === "qualified") && SAY[v] ? SAY[v] : k === "evaluator_failing" ? nm("evaluator", v) : k === "channel" ? channelName(v)! : k === "source_tool" ? tool(v)! : k === "project" ? nm("project", v)
+  : k === "at" ? v.split(",").map((s) => nm("stage", s)).join(", ") : k === "team" || k === "q" ? v : label(v.replace(/,/g, " or ")); // a list param (deals=won,lost) reads "Won or lost"
 const X = () => <svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M1 1 L8 8 M8 1 L1 8" stroke="currentColor" strokeWidth="1.6" /></svg>;
 
 // The account's row link: its trace when the API serves it; on demo data the trace ids are not in the API, so the row
@@ -62,23 +65,29 @@ function Split({ s }: { s: ReturnType<typeof summary> }) {
   if (!s.pipeline) return null;
   return (
     <figure className="ac-split" aria-label={parts.map(([, l, x]) => `${l} ${usd(x.usd)} on ${plural(x.accounts, "account")}`).join(", ")}>
-      <div className="ac-bar">{parts.map(([k, l, x]) => <i key={k} className={k} style={{ flexGrow: x.usd }} title={`${l}: ${usd(x.usd)} on ${plural(x.accounts, "account")}`} />)}</div>
-      <figcaption>{parts.map(([k, l, x]) => <span key={k} className={k}><i aria-hidden="true" />{l} <b>{usd(x.usd)}</b> <span className="note">{plural(x.accounts, "account")}</span></span>)}</figcaption>
+      <div className="ac-bar">{parts.map(([k, l, x]) => <Link key={k} to={withParams({ deals: k, page: null })} className={k} style={{ flexGrow: x.usd }} title={`${l}: ${usd(x.usd)} on ${plural(x.accounts, "account")}. Show them`} aria-hidden="true" tabIndex={-1} />)}</div>
+      <figcaption>{parts.map(([k, l, x]) => <Link key={k} to={withParams({ deals: k, page: null })} className={k}><i aria-hidden="true" />{l} <b>{usd(x.usd)}</b> <span className="note">{plural(x.accounts, "account")}</span></Link>)}</figcaption>
     </figure>
   );
 }
 
-function AccountsView({ params, tools }: { params: Record<string, string>; tools: ReactNode }) {
-  const d = useLoad(() => loadAccounts(params), [JSON.stringify(params)]);
-  if (d.error) return <Problem error={d.error} />;
-  if (!d.data) return <Skel />;
-  const s = summary(d.data.items), top = s.incidents[0];
+function AccountsView({ params, tools, deals }: { params: Record<string, string>; tools: ReactNode; deals: string | null }) {
+  const all = useLoad(() => loadAccounts(params), [JSON.stringify(params)]);
+  if (all.error) return <Problem error={all.error} />;
+  if (!all.data) return <Skel />;
+  // ?deals=won|open|lost (or a list, won,lost = closed): the Won / Open / Lost split and the growth head link here;
+  // /accounts has no such param, so it filters the rows
+  // ?team=: GET /accounts matches an account when any of its leads is on that team, so a row could show another team
+  // under the chip; keep the accounts whose own team it is (the team each row shows, and the one the growth head counts)
+  const keep = (a: Account) => (!deals || deals.split(",").includes(a.deal_outcome as string)) && (!params.team || a.team === params.team);
+  const d = { data: deals || params.team ? { ...all.data, items: all.data.items.filter(keep) } : all.data };
+  const s = summary(d.data.items);
   return (<>
     <StaggerItem className="ac-head">
       <p className="ac-lede"><b>{fmtNum(s.withPipeline)}</b> {s.withPipeline === 1 ? "account carries" : "accounts carry"} <b>{usd(s.pipeline)}</b> pipeline{s.incidents.length
         ? <>; <b className="late">{usd(s.atStake)}</b> at stake in {plural(s.incidents.length, "open incident")}.</> : "; none is in an open incident."}</p>
-      <p className="sub">{top && <>Start with <PeekLink id={`incident:${top.id}`} className="ac-start">{top.title.replace(/\.$/, "")}</PeekLink> ({usd(top.usd_at_stake)}, {plural(top.accounts, "account")} here). </>}
-        {plural(s.accounts, "account")} in all{d.data.from === "sample" ? ", demo data" : ""}.
+      {/* the growth head names the one place to start, so this line no longer names a second one */}
+      <p className="sub">{plural(s.accounts, "account")} in all{d.data.from === "sample" ? ", demo data" : ""}.
         {d.data.skipped.length > 0 && <> Demo data cannot filter by {d.data.skipped.map((k) => label(k)).join(", ")}; those filters are not applied.</>}</p>
       <Split s={s} />
     </StaggerItem>
@@ -133,6 +142,8 @@ export default function Traces() {
   useEffect(() => { document.title = "Accounts, Plumb"; }, []);
   const view = VIEWS.find(([k]) => k === p.get("view"))?.[0] || "accounts";
   const { api, chips } = filtersOf(p, say);
+  // the growth head reads every account (one cached load), whatever the filters below show
+  const every = useLoad(() => (view === "accounts" ? allAccounts() : Promise.resolve(null)), [view]);
   const search = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     navigate(withParams({ q: (new FormData(e.currentTarget).get("q") as string) || null, page: null }));
@@ -147,9 +158,10 @@ export default function Traces() {
       </StaggerItem>);
   return (
     <Stagger className="ac">
-      <StaggerItem className="head ac-top"><h1>Accounts</h1>
+      {view === "accounts" && <StaggerItem><GrowthHead title="Accounts" of={every.data ? (ch) => accountsGrowth(ch, every.data!.items) : null} /></StaggerItem>}
+      <StaggerItem className="head ac-top">{view !== "accounts" && <h1>Accounts</h1>}
         <nav className="ac-views" aria-label="Show">{VIEWS.map(([k, l]) => <Link key={k} to={withParams({ view: k === "accounts" ? null : k, page: null, peek: null })} aria-current={k === view ? "page" : undefined}>{l}</Link>)}</nav></StaggerItem>
-      {view === "accounts" ? <AccountsView params={api} tools={tools} />
+      {view === "accounts" ? <AccountsView params={api} tools={tools} deals={p.get("deals")} />
         : view === "deals" ? <DealsView params={api} tools={tools} />
         : <><StaggerItem className="ac-head"><p className="ac-lede">Every lead, newest first.</p><p className="sub">Open one to see each step across your tools, with its account's pipeline and open incident on top.</p></StaggerItem>
           {tools}<StaggerItem as="section" className="sheet" aria-label="Leads"><TraceTable params={api} /></StaggerItem></>}

@@ -134,7 +134,9 @@ def segment(evs):
     """(team, vertical) of a lead or account: its earliest HubSpot contact's owner team and company industry (the
     connector puts both on the contact row); None when unknown. A deal trace takes its first contact's: the team that
     sourced it (the deal owner, usually the AE, is on its spans)."""
-    c = next((e["raw"]["row"] for e in evs if _hub(e, "contact_created")), {})
+    c = next((e["raw"]["row"] for e in evs if _hub(e, "contact_created")), None)
+    if c is None:  # agent bridge: a CRM with no connector names the owner's team on its contact_created draft
+        return next((e["fields"]["owner_team"] for e in evs if e["fields"].get("action") == "contact_created" and e["fields"].get("owner_team")), None), None
     return c.get("owner_team"), c.get("industry")
 
 
@@ -180,7 +182,7 @@ def one(project, person, evs, account_events, now, order, mod, tid=None, kind="l
     base, stall_at = outcome_base(evs, account_events)
     trace = {"id": tid, "kind": kind, "project": project, "person": person, "account": evs[0]["account_key"],
              "name": (badge.get("person_name") or contact_name(evs) or person) if person else "Unattributed events", "company": badge.get("company"),
-             "rating": badge.get("rating"), "start": start, "end": end, "span_count": len(kids) + 1,
+             "rating": next((e["fields"]["rating"] for e in evs if e["event_name"] == "badge_scan" and e["fields"].get("rating")), None), "start": start, "end": end, "span_count": len(kids) + 1,
              "error_count": sum(s["status"] == "error" for s in kids),
              "llm_calls": sum(s["run_type"] == "llm" for s in kids), "tokens": sum(s["tokens"] for s in kids),
              "cost_usd": round(sum(s["cost_usd"] for s in kids), 6), "status": root["status"],

@@ -12,7 +12,7 @@ import { completeDraft, draftErrors, INGEST_SCHEMA, isDraft } from "./ingest";
 import { mcp } from "./mcp";
 import { specTarget } from "./dsl";
 import { CHANNELS, quantiles, traceAt } from "./readmodel";
-import { channels as channelFunnels, FUNNEL_NAMES, segmentFilters } from "./channels";
+import { channels as channelFunnels, FUNNEL_NAMES, segmentFilters, sends } from "./channels";
 import * as incidents from "./incidents";
 import { accounts, SORTS as ACCOUNT_SORTS } from "./accounts";
 import { evaluatorOutcomes, experiments } from "./experiments";
@@ -143,12 +143,13 @@ const traceOut = (now: string) => (r: any) => {
     monitors: [...new Set(mons)].sort(), failing_evaluators: split(r.failing) };
 };
 
+const QUALIFIED = ["salesqualifiedlead", "opportunity", "customer", "evangelist"];
 /** The trace filters shared by the list and the stage stats. */
 function traceFilter(a: ReturnType<typeof q>, c: Ctx, custom: Set<string>) {
   const w = ["t.ws = ?"], p: unknown[] = [c.ws], now = c.now();
   const project = a.str("project", SLUG), ratings = a.many("rating", RATING), unrated = a.bool("unrated");
   const outcomes = a.many("outcome", [...REG.outcomes, ...REG.deal_outcomes] as readonly string[]), stages = a.many("stage", REG.stages as readonly string[]);
-  const kinds = a.many("kind", ["lead", "deal", "account"] as const);
+  const kinds = a.many("kind", ["lead", "deal", "account"] as const), qual = a.many("qualified", ["yes", "unqualified"] as const);
   const failing = a.str("evaluator_failing", NAME), alert = a.str("alert", NAME), text = a.str("q"), ids = a.many("id", /^tr_[0-9a-f]{16}$/);
   const channels = a.many("channel", [...CHANNELS, ...FUNNEL_NAMES, "unknown"] as const);
   const [after, before] = a.range("start_after", "start_before");
@@ -172,6 +173,16 @@ function traceFilter(a: ReturnType<typeof q>, c: Ctx, custom: Set<string>) {
     const known = channels.filter((x) => x !== "unknown" && !FUNNEL_NAMES.includes(x));
     const or = [...(known.length ? [`t.channel IN (${known.map(() => "?").join(",")})`] : []), ...(channels.includes("unknown") ? ["t.channel IS NULL"] : [])];
     w.push(`(${or.join(" OR ")})`); p.push(...known);
+  }
+  // the customer's own qualification, from HubSpot history (hubspot.ts change()): lifecycle stage reached sales-qualified
+  // or later, or lead status set to UNQUALIFIED. Uncorrelated IN: the log is scanned once, not once per trace.
+  for (const v of qual) {
+    const [prop, vals] = v === "yes" ? ["lifecyclestage", QUALIFIED] : ["hs_lead_status", ["UNQUALIFIED"]];
+    // agent bridge: a CRM with no connector states a lead's stage on a stage_changed draft with no deal (any case)
+    w.push(`t.person IN (SELECT json_extract(body, '$.person_key') FROM log WHERE ws = ? AND kind = 'event' AND json_extract(body, '$.fields.action') = 'stage_changed'
+      AND (json_extract(body, '$.raw.row.property') = ? OR (json_extract(body, '$.source.system') <> 'hubspot' AND json_extract(body, '$.fields.deal') IS NULL))
+      AND lower(json_extract(body, '$.fields.stage')) IN (${vals.map(() => "?").join(",")}))`);
+    p.push(c.ws, prop, ...vals.map((v) => v.toLowerCase()));
   }
   if (stages.length) { w.push(`t.current_stage IN (${stages.map(() => "?").join(",")})`); p.push(...stages); }
   // EXISTS with equality, not LIKE over a joined list: "_" in an evaluator name is a LIKE wildcard
@@ -615,6 +626,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ["GET", /^\/traces\/([^/]+)$/, noQuery((m, c) => traceDetail(c, id(m)))],
   ["GET", /^\/spans\/([^/]+)$/, noQuery((m, c) => spanDetail(c, id(m)))],
   ["GET", /^\/channels$/, noQuery(async (_m, c) => json(await channelFunnels(c)))],
+  ["GET", /^\/channels\/([^/]+)\/sends$/, noQuery(async (m, c) => json((await sends(c, id(m))) ?? (() => { throw notFound(`channel ${id(m)}`); })()))],
   ["GET", /^\/incidents$/, async (_m, _r, c, url) => json(await incidents.list(c, q(url), FUNNEL_NAMES))],
   ["GET", /^\/incidents\/([^/]+)$/, noQuery(async (m, c) => json((await incidents.one(c, id(m))) ?? (() => { throw notFound(`incident ${id(m)}`); })()))],
   ["POST", /^\/incidents\/([^/]+)\/status$/, noQuery(async (m, c, req) => {

@@ -1,0 +1,23 @@
+/* The growth head every page opens on (components/GrowthHead.tsx, briefs/growth-head-all-pages.md), lifted unchanged
+   from the funnel page's head (pages/Sends.tsx, owner pick 09:02): the finding as the headline, the outcome line, the lever card. */
+.sd-top { margin: 0 0 20px; }
+/* the head reads the same inside any page wrapper: audit.css's global .ev (14px, ink2) and evaluators.css's
+   ".ev a { text-decoration: none }" would otherwise restyle it on Experiments and Evaluators */
+.sd-top, .sd-lever { color: var(--ink); font-size: 16px; }
+.sd-top .sd-out a, .sd-lever p a { text-decoration: underline; }
+.sd-h { font: var(--t-page); letter-spacing: -0.015em; margin: 0 0 10px; max-width: 30ch; text-wrap: balance; }
+.sd-out { margin: 0 0 4px; font: 400 18px/27px var(--font); max-width: 72ch; text-wrap: pretty; }
+.sd-out a { font-weight: 700; text-decoration-thickness: 1px; }
+.sd-out a:hover { text-decoration-thickness: 2px; }
+/* the head's buttons */
+.sd-act { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0; }
+/* Growth lever (owner 08:33-08:34) */
+.sd-lever { padding: 18px 20px; margin: 0 0 14px; }
+.sd-lever h2 { margin: 0 0 8px; font: 700 18px/24px var(--font); }
+.sd-lever p { margin: 0 0 8px; max-width: 72ch; }
+.sd-lever .sd-now { font: 400 17px/26px var(--font); }
+.sd-lever .note { margin: 4px 0 0; font-size: 14px; }
+@media (max-width: 900px) {
+  .sd-h { font: 800 26px/32px var(--font); }
+  .sd-out { font-size: 17px; line-height: 26px; }
+}

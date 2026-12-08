@@ -486,6 +486,36 @@ paths:
       responses:
         "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Channels"}}}}
         default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/channels/{channel}/sends:
+    parameters: [{$ref: "#/components/parameters/ws"}, {name: channel, in: path, required: true, schema: {type: string}}]
+    get:
+      tags: [tracing]
+      summary: "The send_stats rows behind a channel's tool stages, by tool and campaign, each with its days"
+      description: |
+        What a tool stage (kind agg) on GET .../channels sums: the tools report daily counts per campaign, not one row
+        per email, so campaign by day is the finest split. `metrics` are the channel's agg stages in funnel order;
+        every value in `totals` equals that stage's value on GET .../channels. 404 for a channel not in the registry.
+      operationId: getChannelSends
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [channel, label, metrics, totals, rows, campaigns]
+                properties:
+                  channel: {type: string}
+                  label: {type: string}
+                  metrics: {type: array, items: {type: object, required: [key, label], properties: {key: {type: string}, label: {type: string}}}}
+                  totals: {type: object, additionalProperties: {type: number}}
+                  rows: {type: integer, description: "send_stats rows read"}
+                  campaigns:
+                    type: array
+                    description: "One per tool and campaign, largest first by the first metric; days newest first."
+                    items: {type: object, required: [tool, campaign, days], additionalProperties: true}
+        "404": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
   /v1/workspaces/{ws}/incidents:
     parameters: [{$ref: "#/components/parameters/ws"}]
     get:
