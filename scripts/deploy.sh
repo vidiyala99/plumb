@@ -5,6 +5,7 @@
 #
 #   bash scripts/deploy.sh            # from the repo root, after `npx wrangler login`
 #   WS=sample bash scripts/deploy.sh  # the workspace to serve and load (default: sample)
+#   PUBLIC_WORKSPACES=sample bash scripts/deploy.sh  # also let anyone read that workspace with no token (a public demo; writes still need it)
 #
 # Order: D1, migrations, queue, secrets, deploy, sample load (the load goes through the deployed API, so it runs last).
 set -euo pipefail
@@ -53,7 +54,7 @@ for name in "JUDGE_KEY_$ENVWS" HUBSPOT_CLIENT_ID HUBSPOT_CLIENT_SECRET HUBSPOT_R
 done
 
 echo "== 5. deploy"
-OUT="$($W deploy --var "WORKSPACES:$WS" 2>&1 | tee /dev/stderr)"
+OUT="$($W deploy --var "WORKSPACES:$WS" --var "PUBLIC_WORKSPACES:${PUBLIC_WORKSPACES:-}" 2>&1 | tee /dev/stderr)"
 URL="$(printf '%s\n' "$OUT" | grep -oE 'https://[a-z0-9.-]+\.workers\.dev' | head -1)"
 [ -n "$URL" ] || { echo "could not read the workers.dev URL from the deploy output" >&2; exit 1; }
 

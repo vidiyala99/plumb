@@ -394,7 +394,7 @@ def _free_port():
 
 
 def start(extra=None):
-    env = {"WORKSPACES": "sample,live,other,cap,byo,hub,hubs,hubt,ref", **S.get("hub_env", {}), "CLOCK": CLOCK, "DEV_INSECURE_HOSTS": "127.0.0.1", "ALLOWED_ORIGINS": ORIGIN,
+    env = {"WORKSPACES": "sample,live,other,cap,byo,hub,hubs,hubt,ref", "PUBLIC_WORKSPACES": "live", **S.get("hub_env", {}), "CLOCK": CLOCK, "DEV_INSECURE_HOSTS": "127.0.0.1", "ALLOWED_ORIGINS": ORIGIN,
            "JUDGE_KEY_CAP": KEYS[3], "JUDGE_KEY_BYO": KEYS[4], "JUDGE_KEY_REF": KEYS[5], **{f"TOKEN_{w.upper()}": t for w, t in TOKENS.items()},
            **{f"TRACE_KEY_{w.upper()}": k for w, k in TRACE_KEYS.items()}, **(extra or {})}
     S["envfile"].write_text("".join(f"{k}={v}\n" for k, v in env.items()), encoding="utf-8")
@@ -1046,6 +1046,12 @@ class E_AuthAndWorkspaces(unittest.TestCase):
         self.assertEqual(call("GET", "/traces", token=TOKENS["other"])[0], 401, "another workspace's token")
         self.assertEqual(call("GET", "/v1/workspaces/nobody/meta", full=True, token=TOKENS["sample"])[0], 401)
         self.assertEqual(call("GET", "/v1/workspaces/nobody/meta", full=True, token="")[0], 401)
+
+    def test_a_public_workspace_is_read_only_without_a_token(self):
+        self.assertEqual(call("GET", "/meta", ws="live", token="")[0], 200, "a public demo reads with no token")
+        self.assertEqual(call("POST", "/ingest", {"rows": []}, ws="live", token="")[0], 401, "but never writes")
+        self.assertEqual(call("GET", "/meta", ws="live", token="tok-wrong")[0], 401, "a sent token is still checked")
+        self.assertEqual(call("GET", "/meta", token="")[0], 401, "a workspace not listed stays private")
 
     def test_workspaces_do_not_see_each_other(self):
         sample = {t["id"] for t in all_pages("/traces")}

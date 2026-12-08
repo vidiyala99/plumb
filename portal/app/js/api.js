@@ -34,12 +34,11 @@ function url(path, params = {}) {
 
 async function call(method, path, { params, body, headers = {} } = {}) {
   const s = settings();
-  if (!s.token) throw new ApiError(401, "No token", "Add the workspace token in Settings.");
   let res;
   try {
     res = await fetch(url(path, params), {
       method, body: body && JSON.stringify(body),
-      headers: { authorization: `Bearer ${s.token}`, ...(body ? { "content-type": "application/json" } : {}), ...headers },
+      headers: { ...(s.token ? { authorization: `Bearer ${s.token}` } : {}), ...(body ? { "content-type": "application/json" } : {}), ...headers },
     });
   } catch {
     throw new ApiError(0, "API unreachable", `No answer from ${s.base}. Check the base URL in Settings and that the Worker is running.`);
@@ -96,6 +95,9 @@ export const api = {
   wsSettings: () => get("/settings"),
   putWsSettings: (body) => send("PUT", "/settings", body),
   playgroundRuns: (p) => get("/playground/runs", p),
+  hubspot: () => get("/connectors/hubspot"),
+  connectHubspot: (token) => send("POST", "/connectors/hubspot/token", { token }),
+  backfillHubspot: () => send("POST", "/connectors/hubspot/backfill"),
   // The provider key rides only in X-Provider-Key for this one request; it is never stored here or sent in a body.
   runPlayground: (body, providerKey, idempotencyKey) => send("POST", "/playground/runs", body,
     { "Idempotency-Key": idempotencyKey, ...(providerKey ? { "X-Provider-Key": providerKey } : {}) }),

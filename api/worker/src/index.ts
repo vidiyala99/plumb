@@ -40,6 +40,9 @@ export async function context(env: Env, ws: string): Promise<Ctx> {
 }
 const workspaces = (env: Env) => (env.WORKSPACES ?? "").split(",").map((x) => x.trim()).filter((x) => WS_RX.test(x));
 async function authorize(req: Request, env: Env, ws: string) {
+  // PUBLIC_WORKSPACES: a demo workspace anyone may read with no token; writes and any sent token still check as usual.
+  const open = (env.PUBLIC_WORKSPACES ?? "").split(",").map((x) => x.trim());
+  if ((req.method === "GET" || req.method === "HEAD") && !req.headers.has("authorization") && workspaces(env).includes(ws) && open.includes(ws)) return context(env, ws);
   const token = env[envName("TOKEN_", ws)], m = /^Bearer ([\x21-\x7e]{1,512})$/.exec(req.headers.get("authorization") ?? "");
   if (!workspaces(env).includes(ws) || typeof token !== "string" || !token || !m) throw unauthorized();
   const [a, b] = await Promise.all([sha(m[1]), sha(token)]); // equal-length digests: the compare leaks nothing about the token

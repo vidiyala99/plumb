@@ -14,7 +14,7 @@ type Row = any;
 export interface Env {
   DB: D1Database;
   GRADE_QUEUE?: Queue<{ ws: string; hubspot?: unknown }>; // hubspot: a connector job (hubspot.ts), else a grading nudge
-  WORKSPACES?: string; ALLOWED_ORIGINS?: string; CLOCK?: string; DEV_INSECURE_HOSTS?: string; EVALUATOR_VERSIONS?: string;
+  WORKSPACES?: string; PUBLIC_WORKSPACES?: string; ALLOWED_ORIGINS?: string; CLOCK?: string; DEV_INSECURE_HOSTS?: string; EVALUATOR_VERSIONS?: string;
   [k: string]: unknown;
 }
 export type Ctx = { env: Env; db: D1Database; ws: string; key: CryptoKey; now: () => string };

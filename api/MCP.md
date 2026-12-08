@@ -6,7 +6,7 @@ as the API. Each tool is the REST call it names (`api/openapi.yaml`), so Claude 
 ## Add it
 
 ```bash
-claude mcp add --transport http gtm https://<your-worker>/v1/workspaces/<ws>/mcp \
+claude mcp add --transport http plumb https://<your-worker>/v1/workspaces/<ws>/mcp \
   --header "Authorization: Bearer <workspace token>"
 ```
 
