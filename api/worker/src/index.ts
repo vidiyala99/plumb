@@ -4,13 +4,19 @@
 // 15-minute Cron Trigger (grade.ts).
 import REG from "./registry.json";
 import { canonical, eventId, finish, hmacKey, iso, J, Obj, parseKeep, plain, pyRound, sha } from "./canon";
-import { complete, customSpecs, drain, tick } from "./grade";
+import { calibrated, complete, customSpecs, drain, tick } from "./grade";
+import { agreed, labelled, labelledFeedback, latestAttempts, summary as calSummary } from "./calibrate";
 import { approve, draft, getDataset, getDocs, listDatasets, preview, putDataset, putDocs } from "./evals";
 import * as hubspot from "./hubspot";
+import { completeDraft, draftErrors, INGEST_SCHEMA, isDraft } from "./ingest";
 import { mcp } from "./mcp";
 import { specTarget } from "./dsl";
 import { CHANNELS, quantiles, traceAt } from "./readmodel";
-import { append, Ctx, defaults, Env, loadSettings, Problem, Settings } from "./store";
+import { channels as channelFunnels, FUNNEL_NAMES, segmentFilters } from "./channels";
+import * as incidents from "./incidents";
+import { accounts, SORTS as ACCOUNT_SORTS } from "./accounts";
+import { evaluatorOutcomes, experiments } from "./experiments";
+import { append, Ctx, defaults, Env, loadSettings, lookup, Problem, Settings } from "./store";
 
 const bad = (detail: string) => new Problem(400, "Bad request", detail);
 const notFound = (what: string) => new Problem(404, "Not found", `${what} does not exist`);
@@ -144,7 +150,7 @@ function traceFilter(a: ReturnType<typeof q>, c: Ctx, custom: Set<string>) {
   const outcomes = a.many("outcome", [...REG.outcomes, ...REG.deal_outcomes] as readonly string[]), stages = a.many("stage", REG.stages as readonly string[]);
   const kinds = a.many("kind", ["lead", "deal", "account"] as const);
   const failing = a.str("evaluator_failing", NAME), alert = a.str("alert", NAME), text = a.str("q"), ids = a.many("id", /^tr_[0-9a-f]{16}$/);
-  const channels = a.many("channel", [...CHANNELS, "unknown"] as const);
+  const channels = a.many("channel", [...CHANNELS, ...FUNNEL_NAMES, "unknown"] as const);
   const [after, before] = a.range("start_after", "start_before");
   if (failing && failing !== "any" && !REG.evaluators.some((e) => e.name === failing) && !custom.has(failing)) throw bad(`unknown evaluator ${failing}`);
   if (alert && alert !== "any" && !REG.monitors.some((m) => m.name === alert)) throw bad(`unknown monitor ${alert}`);
@@ -161,8 +167,9 @@ function traceFilter(a: ReturnType<typeof q>, c: Ctx, custom: Set<string>) {
       : o === "moving" ? "(t.outcome_base = 'emailed' AND t.stall_at > ?)" : "t.outcome_base = ?");
     w.push(`(${or.join(" OR ")})`); p.push(...outcomes.map((o) => (o === "stalled_first_email" || o === "moving" ? now : o)));
   }
-  if (channels.length) {
-    const known = channels.filter((x) => x !== "unknown");
+  segmentFilters(a, w, p, now, channels.filter((x) => FUNNEL_NAMES.includes(x)), bad, c.ws); // channel funnel, its stage, team, vertical, tool, signal, warning
+  if (channels.filter((x) => !FUNNEL_NAMES.includes(x)).length) {
+    const known = channels.filter((x) => x !== "unknown" && !FUNNEL_NAMES.includes(x));
     const or = [...(known.length ? [`t.channel IN (${known.map(() => "?").join(",")})`] : []), ...(channels.includes("unknown") ? ["t.channel IS NULL"] : [])];
     w.push(`(${or.join(" OR ")})`); p.push(...known);
   }
@@ -184,6 +191,15 @@ async function traceList(url: URL, c: Ctx) {
   const col = { start: "start", end: "end_at", cost_usd: "cost_usd", tokens: "tokens", span_count: "span_count",
     error_count: "error_count", name: "name" }[sort.replace("-", "")]!;
   return json(await paged(c.db, TRACE_COLS, f.from, f.params, `t.${col} ${sort.startsWith("-") ? "DESC" : "ASC"}, t.id ASC`, pg, traceOut(c.now())));
+}
+
+/** GET /accounts: the /traces lead filters pick leads; every account with one of them is a row, those leads nested. */
+async function accountList(url: URL, c: Ctx) {
+  if (url.searchParams.has("kind")) throw bad("unknown query parameter(s): kind (accounts nest leads)");
+  const a = q(url), f = traceFilter(a, c, await customNames(c));
+  const sort = a.oneOf("sort", ACCOUNT_SORTS) ?? "-pipeline_usd", pg = a.page(); a.done();
+  const keep = new Set((await c.db.prepare(`SELECT t.id FROM ${f.from} AND t.person IS NOT NULL`).bind(...f.params).all<{ id: string }>()).results.map((r) => r.id));
+  return json(pageOf(await accounts(c, keep, sort), pg));
 }
 
 async function stageLegs(url: URL, c: Ctx) {
@@ -213,7 +229,8 @@ async function stageLegs(url: URL, c: Ctx) {
 const CHANNEL_OF_TRACE = "(SELECT t.channel FROM rm_traces t WHERE t.ws = x.ws AND t.id = x.trace_id)";
 const METRICS = {
   monitor_fires: { table: "rm_alerts", time: "fired_at", groups: { monitor: ["monitor"], channel: [CHANNEL_OF_TRACE] } as Record<string, string[]> },
-  evaluator_pass_rate: { table: "rm_feedback", time: "at", groups: { evaluator_version: ["evaluator", "version"], channel: [CHANNEL_OF_TRACE] } as Record<string, string[]> },
+  // by when the graded step happened (LangSmith charts feedback by run time): a backfill grades weeks of steps at once
+  evaluator_pass_rate: { table: "rm_feedback", time: "(SELECT coalesce(json_extract(l.body, '$.occurred_at'), json_extract(l.body, '$.observed_at')) FROM log l WHERE l.ws = x.ws AND l.id = x.span_id)", groups: { evaluator_version: ["evaluator", "version"], channel: [CHANNEL_OF_TRACE] } as Record<string, string[]> },
   traces_started: { table: "rm_traces", time: "start", groups: { rating: ["rating"], channel: ["channel"] } as Record<string, string[]> },
 };
 async function timeseries(url: URL, c: Ctx) {
@@ -308,21 +325,27 @@ async function projects(c: Ctx) {
 async function evaluators(c: Ctx) {
   const vs = (c.env.EVALUATOR_VERSIONS ? JSON.parse(c.env.EVALUATOR_VERSIONS) : {}) as Record<string, string>;
   const [g, j] = await c.db.batch([
-    c.db.prepare(`SELECT evaluator, version, count(*) AS n, sum(passed) AS k, sum(label IS NOT NULL) AS lab,
-      sum(coalesce(json_extract(label, '$.right'), 0)) AS agreed FROM rm_feedback WHERE ws = ? GROUP BY evaluator, version`).bind(c.ws),
+    c.db.prepare(`SELECT evaluator, version, count(*) AS n, sum(passed) AS k FROM rm_feedback WHERE ws = ? GROUP BY evaluator, version`).bind(c.ws),
     c.db.prepare(`SELECT evaluator, body FROM rm_feedback f WHERE ws = ? AND seq = (SELECT min(seq) FROM rm_feedback g WHERE g.ws = f.ws
       AND g.evaluator = f.evaluator)`).bind(c.ws)]);
   const groups = g.results as any[];
   const custom = [...(await customSpecs(c.db, c.ws)).values()].map((x) => ({ name: x.name, version: x.version,
     kind: x.spec.kind === "rule" ? "code" : "llm_judge", target: specTarget(x.spec),
     description: x.description, custom: { spec: x.spec, requirement: x.requirement, approved_by: x.by, approved_at: x.at, decision_id: x.id } }));
-  return [...REG.evaluators, ...custom].map((reg) => {
+  const all = [...REG.evaluators, ...custom];
+  const [cal, fbLab, tries] = await Promise.all([calibrated(c.db, c.ws), labelledFeedback(c), latestAttempts(c)]);
+  const cur = (e: any): string => "custom" in e ? e.version : cal.get(e.name)?.at(-1)?.version ?? vs[e.name] ?? e.version;
+  const outcome = await evaluatorOutcomes(c, all.map((e) => ({ name: e.name, version: cur(e) })));
+  return all.map((reg) => {
     const mine = groups.filter((x) => x.evaluator === reg.name).sort((x, y) => (x.version < y.version ? -1 : 1));
     const sum = (k: string) => mine.reduce((acc, x) => acc + x[k], 0);
     const firstFb = (j.results as any[]).find((x) => x.evaluator === reg.name);
-    return { ...reg, version: "custom" in reg ? reg.version : vs[reg.name] ?? reg.version, judge: firstFb ? JSON.parse(firstFb.body).judge : null, runs: sum("n"),
-      passed: sum("k"), pass_rate: rate(sum("k"), sum("n")), labelled: sum("lab"), agreed: sum("agreed"), agreement: rate(sum("agreed"), sum("lab")),
-      versions: mine.map((x) => ({ version: x.version, runs: x.n, passed: x.k, pass_rate: rate(x.k, x.n) })) };
+    // agreement: her labels carried to the current version (calibrate.labelled)
+    const lab = labelled(fbLab.get(reg.name) ?? [], cur(reg)), t = tries.get(reg.name);
+    return { ...reg, version: cur(reg), judge: firstFb ? JSON.parse(firstFb.body).judge : null, runs: sum("n"),
+      passed: sum("k"), pass_rate: rate(sum("k"), sum("n")), labelled: lab.length, agreed: agreed(lab), agreement: rate(agreed(lab), lab.length),
+      calibration: t ? calSummary(t) : null,
+      versions: mine.map((x) => ({ version: x.version, runs: x.n, passed: x.k, pass_rate: rate(x.k, x.n) })), outcome: outcome[reg.name] };
   });
 }
 const customNames = async (c: Ctx) => new Set((await customSpecs(c.db, c.ws)).keys());
@@ -335,15 +358,17 @@ async function queues(c: Ctx) {
   const r = (await c.db.prepare("SELECT count(*) AS n, sum(label IS NULL) AS pending FROM rm_feedback WHERE ws = ? AND in_queue = 1").bind(c.ws).first<any>())!;
   return [{ ...REG.annotation_queue, item_count: r.n, pending: r.pending ?? 0, labelled: r.n - (r.pending ?? 0) }];
 }
-async function datasets(c: Ctx) {
-  const n = (await c.db.prepare("SELECT count(*) AS n FROM rm_items WHERE ws = ? AND collection = ?").bind(c.ws, "examples:" + REG.dataset.name).first<{ n: number }>())!.n;
-  return [{ ...REG.dataset, example_count: n }];
-}
 async function meta(c: Ctx) {
-  const [k, g] = await c.db.batch([c.db.prepare("SELECT kind, count(*) AS n FROM log WHERE ws = ? GROUP BY kind ORDER BY kind").bind(c.ws),
-    c.db.prepare("SELECT count(*) AS n FROM grade_pending WHERE ws = ?").bind(c.ws)]);
-  return { sample_now: REG.sample_now, connected: REG.connected, now: c.now(), log_rows: Object.fromEntries(k.results.map((r: any) => [r.kind, r.n])),
-    grading_backlog: (g.results[0] as any).n, limits: REG.limits };
+  const [k, g, src] = await c.db.batch([c.db.prepare("SELECT kind, count(*) AS n FROM log WHERE ws = ? GROUP BY kind ORDER BY kind").bind(c.ws),
+    c.db.prepare("SELECT count(*) AS n FROM grade_pending WHERE ws = ?").bind(c.ws),
+    c.db.prepare(`SELECT json_extract(body, '$.source.system') AS s, count(*) AS n FROM log WHERE ws = ? AND kind = 'event'
+      GROUP BY json_extract(body, '$.source.system') ORDER BY 1`).bind(c.ws)]);
+  // the sample's limits and clock belong to the sample workspaces only (SAMPLE_WORKSPACES, default "sample"); a
+  // founder's own workspace must not read "Sample data" (briefs/selfhost-test.md row 13)
+  const sample = (c.env.SAMPLE_WORKSPACES ?? "sample").split(",").map((x) => x.trim()).includes(c.ws);
+  return { is_sample: sample, sample_now: sample ? REG.sample_now : null, connected: REG.connected, now: c.now(),
+    log_rows: Object.fromEntries(k.results.map((r: any) => [r.kind, r.n])),
+    rows_by_source: Object.fromEntries(src.results.map((r: any) => [r.s, r.n])), grading_backlog: (g.results[0] as any).n, limits: sample ? REG.limits : [] };
 }
 
 // ---- writes
@@ -376,11 +401,24 @@ async function ingest(req: Request, c: Ctx) {
   onlyFields(o, ["rows"]);
   if (!Array.isArray(o.rows) || o.rows.length < 1) throw bad("rows must be a non-empty array");
   if (o.rows.length > 1000) throw new Problem(413, "Payload too large", "at most 1000 rows per request");
+  const rows = o.rows as J[], drafts = rows.flatMap((x, n) => (isDraft(x) ? draftErrors(x, n) : []));
+  if (drafts.length) throw new Problem(422, "Rows rejected", `${drafts.length} rule violation(s); nothing was appended`, { errors: drafts.slice(0, 50), error_count: drafts.length });
   const count = async () => (await c.db.prepare("SELECT count(*) AS n FROM log WHERE ws = ?").bind(c.ws).first<{ n: number }>())!.n;
-  const r = await append(c, async () => o.rows as J[], key ? { idem: { scope: "ingest", key, reqHash: await sha(text),
+  const r = await append(c, (last) => withDrafts(c, rows, last), key ? { idem: { scope: "ingest", key, reqHash: await sha(text),
     result: (x) => JSON.stringify({ added: x.added, duplicates: x.duplicates }) } } : {});
   if (r.replay) return json({ ...JSON.parse(r.replay), log_rows: await count(), replayed: true });
   return json({ added: r.added, duplicates: r.duplicates, log_rows: await count(), replayed: false });
+}
+
+/** Drafts completed at a stamp no earlier than the newest stored row; a draft already stored keeps its stored stamp, so
+ *  it checks as a duplicate (same content) instead of an edit. Full shape B rows pass through untouched. */
+async function withDrafts(c: Ctx, rows: J[], last: string | null): Promise<J[]> {
+  if (!rows.some(isDraft)) return rows;
+  const now = c.now(), stamp = last && last > now ? last : now;
+  const first = await Promise.all(rows.map((x) => (isDraft(x) ? completeDraft(x, stamp) : x)));
+  const stored = await lookup(c.db, c.ws, first.filter((x, n) => isDraft(rows[n])).map((x) => (x as Obj).id as string));
+  return Promise.all(first.map((x, n) => { const s = isDraft(rows[n]) && stored.get((x as Obj).id as string);
+    return s ? completeDraft(rows[n] as Obj, s.observed_at) : x; }));
 }
 
 const PROVIDERS = ["stub", "anthropic", "openai", "openai-compatible"] as const;
@@ -568,11 +606,21 @@ const ROUTES: [string, RegExp, Handler][] = [
   ["PUT", /^\/settings$/, noQuery(async (_m, c, req) => putSettings(req, c))],
   ["GET", /^\/log$/, (_m, _r, c, url) => logPage(url, c)],
   ["POST", /^\/ingest$/, noQuery(async (_m, c, req) => ingest(req, c))],
+  ["GET", /^\/ingest\/schema$/, noQuery(async () => json(INGEST_SCHEMA))],
+  ["GET", /^\/ingest\/schema$/, noQuery(async () => json(INGEST_SCHEMA))],
   ["GET", /^\/projects$/, listOf(projects)],
   ["GET", /^\/projects\/([^/]+)$/, noQuery(async (m, c) => json((await projects(c)).find((p) => p.name === id(m)) ?? (() => { throw notFound(`project ${id(m)}`); })()))],
   ["GET", /^\/traces$/, (_m, _r, c, url) => traceList(url, c)],
+  ["GET", /^\/accounts$/, (_m, _r, c, url) => accountList(url, c)],
   ["GET", /^\/traces\/([^/]+)$/, noQuery((m, c) => traceDetail(c, id(m)))],
   ["GET", /^\/spans\/([^/]+)$/, noQuery((m, c) => spanDetail(c, id(m)))],
+  ["GET", /^\/channels$/, noQuery(async (_m, c) => json(await channelFunnels(c)))],
+  ["GET", /^\/incidents$/, async (_m, _r, c, url) => json(await incidents.list(c, q(url), FUNNEL_NAMES))],
+  ["GET", /^\/incidents\/([^/]+)$/, noQuery(async (m, c) => json((await incidents.one(c, id(m))) ?? (() => { throw notFound(`incident ${id(m)}`); })()))],
+  ["POST", /^\/incidents\/([^/]+)\/status$/, noQuery(async (m, c, req) => {
+    const o = plain(parseObj(await body(req, 16 * 1024))); onlyFields(o, ["status", "by", "note"]);
+    return json((await incidents.setStatus(c, id(m), o, bad)) ?? (() => { throw notFound(`incident ${id(m)}`); })());
+  })],
   ["GET", /^\/stats\/stage-legs$/, (_m, _r, c, url) => stageLegs(url, c)],
   ["GET", /^\/timeseries$/, (_m, _r, c, url) => timeseries(url, c)],
   ["GET", /^\/evaluators$/, listOf(evaluators)],
@@ -600,19 +648,24 @@ const ROUTES: [string, RegExp, Handler][] = [
     }
     return json(await paged(c.db, AL, "rm_alerts WHERE " + w.join(" AND "), v, "fired_at DESC, id ASC", p, alOut));
   }],
-  ["GET", /^\/datasets$/, listOf(datasets)],
+  ["GET", /^\/datasets$/, listOf(async () => [])], // none since the speed replay went (2026-12-07)
   ["GET", /^\/datasets\/([^/]+)\/examples$/, async (m, _r, c, url) => {
     const a = q(url), p = a.page(); a.done();
-    if (id(m) !== REG.dataset.name) throw notFound(`dataset ${id(m)}`);
-    return json(await items(c, "examples:" + id(m), p));
+    // no dataset: the sample's only one fed the first-email speed replay (owner rejected the premise, 2026-12-07)
+    throw notFound(`dataset ${id(m)}`);
   }],
-  ["GET", /^\/experiments$/, async (_m, _r, c, url) => { const a = q(url), p = a.page(); a.done(); return json(await items(c, "experiments", p)); }],
-  ["GET", /^\/experiments\/([^/]+)$/, noQuery(async (m, c) => json((await item(c, "experiments", id(m))) ?? (() => { throw notFound(`experiment ${id(m)}`); })()))],
+  ["GET", /^\/experiments$/, listOf(async (c) => (await experiments(c)).map(({ rows: _r, ...x }) => x))],
+  ["GET", /^\/experiments\/([^/]+)$/, noQuery(async (m, c) => {
+    const x = (await experiments(c)).find((e) => e.id === id(m));
+    if (!x) throw notFound(`experiment ${id(m)}`);
+    const { rows: _r, ...rest } = x;
+    return json(rest);
+  })],
   ["GET", /^\/experiments\/([^/]+)\/rows$/, async (m, _r, c, url) => {
-    const a = q(url), flip = a.oneOf("flip", ["win", "loss", "any", "none"] as const), p = a.page(); a.done();
-    if (!(await item(c, "experiments", id(m)))) throw notFound(`experiment ${id(m)}`);
-    const [extra, params] = flip === null ? ["", []] : flip === "any" ? [" AND tag IS NOT NULL", []] : flip === "none" ? [" AND tag IS NULL", []] : [" AND tag = ?", [flip]];
-    return json(await items(c, "exprows:" + id(m), p, extra, params));
+    const a = q(url), arm = a.oneOf("arm", ["acted", "ignored", "open"] as const), p = a.page(); a.done();
+    const x = (await experiments(c)).find((e) => e.id === id(m));
+    if (!x) throw notFound(`experiment ${id(m)}`);
+    return json(pageOf(x.rows.filter((r) => arm === null || r.arm === arm), p));
   }],
   ["GET", /^\/playground\/runs$/, async (_m, _r, c, url) => {
     const a = q(url), p = a.page(); a.done();

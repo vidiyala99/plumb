@@ -1,0 +1,20 @@
+/* Context docs rows: the old <details>/<summary> became a button + <Expand> so closing animates too.
+   Same look as app.css `.docs summary`. */
+.docs .sum { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; width: 100%; padding: 10px 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.docs .sum b::before { content: ""; display: inline-block; width: 6px; height: 6px; border-right: 1.5px solid var(--ink3); border-bottom: 1.5px solid var(--ink3); transform: rotate(-45deg); margin: 0 10px 2px 2px; transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1); }
+.docs .sum[aria-expanded="true"] b::before { transform: rotate(45deg); }
+.docs li form { padding: 0 0 14px; }
+@media (max-width: 600px) { .docs .sum { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+@media (prefers-reduced-motion: reduce) { .docs .sum b::before { transition: none; } }
+/* Settings embeds the docs and Advanced as disclosures under the two forms (owner 23:05 + 10-second rule 23:27). */
+.set-sec { margin-top: var(--sec); }
+.set-sec details { background: var(--sheet); border-radius: 14px; box-shadow: var(--lift); padding: 0 20px; }
+.set-sec details[open] { padding-bottom: 20px; }
+.set-sec summary { display: grid; gap: 2px; padding: 16px 0 16px 22px; cursor: pointer; list-style: none; position: relative; min-height: 44px; }
+.set-sec summary::-webkit-details-marker { display: none; }
+.set-sec summary::before { content: ""; position: absolute; left: 2px; top: 24px; width: 7px; height: 7px; border-right: 1.5px solid var(--ink3); border-bottom: 1.5px solid var(--ink3); transform: rotate(-45deg); transition: transform 150ms var(--ease); }
+.set-sec details[open] summary::before { transform: rotate(45deg); }
+.set-sec summary h2 { font: var(--t-section); margin: 0; }
+.set-sec summary .note { font: var(--t-meta); }
+.set-sec .btn { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+@media (prefers-reduced-motion: reduce) { .set-sec summary::before { transition: none; } }

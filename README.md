@@ -1,42 +1,71 @@
 # Plumb
 
-Plumb is open-source tracing and evaluation for your sales funnel, a LangSmith for GTM and sales teams.
-It audits where leads leak, gives every lead, deal and account a trace, grades the work with evaluators, and watches
-it with monitors. It reads HubSpot and speaks MCP, so an agent can query the same traces you see.
+**Plumb shows which of your channels make pipeline, where each one leaks, and the fix worth the most dollars.**
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/vidiyala99/plumb)
+It reads the tools you already sell with. You get a ranked list of what to fix, priced in pipeline, and a way to test each fix on your own past leads.
 
-## Quick start
+![Plumb overview](docs/overview.png)
 
-1. Click **Deploy to Cloudflare** above. Cloudflare copies the repo into your account, creates the D1 database and
-   the queue, runs the migrations and deploys one Worker that serves the API and the portal.
-2. Fill in the secrets the form asks for (`TOKEN_MAIN`, `TRACE_KEY_MAIN`, optional `JUDGE_KEY_MAIN`).
-3. Open `https://plumb.<you>.workers.dev/audit.html#ws=main&token=<TOKEN_MAIN>`.
-4. Connect HubSpot with a read-only service key ([SELFHOST.md](SELFHOST.md) section 4).
+## What you see
 
-Self-hosting in detail, including what the button needs: [SELFHOST.md](SELFHOST.md).
+- **Every channel, priced in pipeline.** Events, outbound, paid, email and more, each with its meetings and its dollars.
+- **Incidents.** A sudden drop, with the cause, the pipeline at risk and the leads it touched. Resolve it, or it reopens if the number slips back.
+- **Opportunities.** The slow leaks, ranked by dollars. The biggest fix is on top.
+- **Accounts.** One page per account: who was contacted, what happened, where it stalled.
+- **Experiments.** Try a rule change on past leads first. See the meetings it would have added before you change anything.
 
-## What is here
+## Try it
 
-- `api/worker`: the Cloudflare Worker (TypeScript): API, HubSpot connector ([api/HUBSPOT.md](api/HUBSPOT.md)), MCP
-  server ([api/MCP.md](api/MCP.md)). Contract: [api/openapi.yaml](api/openapi.yaml).
-- `portal/app`: the portal, served as Workers static assets on the same origin.
-- `backend`: the Python reference engine, the sample workspace generator, and the evals.
+1. **Look first.** Open the live demo with sample data: [plumb.vidiyala.workers.dev/overview](https://plumb.vidiyala.workers.dev/overview)
+2. **Run your own.** [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/vidiyala99/plumb)
+   **Plumb runs on Cloudflare Workers Paid ($5 a month).** If your team already has it, Plumb adds nothing to the plan fee: a typical CRM load stays well inside the plan's included requests and CPU time ([SELFHOST.md](SELFHOST.md) has the numbers). The free plan is not enough. Cloudflare copies this repo into your account and sets everything up, so your data stays with you. [SELFHOST.md](SELFHOST.md) explains each form field.
+3. **Connect HubSpot.** In Plumb, open **Sources** and paste a read-only HubSpot private app token. Plumb refuses one that can write. Your numbers fill in as the data loads.
 
-## Local development
+## Connect your tools
+
+HubSpot is the only tool Plumb connects to by itself. Every other tool goes through your own AI agent (Claude Code or any agent that speaks MCP). Your agent reads the tool, then sends the rows to Plumb. Plumb has no direct connector for these.
+
+| Tool | How | What it turns on |
+|---|---|---|
+| HubSpot | Paste a read-only key in Sources | Deal stages and pipeline dollars for every channel, the email funnel, site-form leads |
+| Apollo | Your agent, through MCP | The outbound funnel and intent signals |
+| Sales Navigator | Your agent, through MCP | Job-change signals, and which ones nobody acted on |
+| Google Ads | Your agent, through MCP | The paid funnel with spend, so cost per meeting |
+| Salesforce, Attio or any CRM | Your agent, through MCP | Deal stages, pipeline and won dollars for every channel |
+| A CSV file | Your agent reads it, sends the rows | Event leads, webinar lists, a backfill of past deals |
+
+The Sources page gives you the exact command and a prompt to paste into your agent. Setup notes: [api/MCP.md](api/MCP.md).
+
+---
+
+## For developers
+
+One Cloudflare Worker serves the API and the portal on one origin.
+
+- `api/worker`: the Worker (TypeScript): API, HubSpot connector ([api/HUBSPOT.md](api/HUBSPOT.md)), MCP server ([api/MCP.md](api/MCP.md)). Contract: [api/openapi.yaml](api/openapi.yaml).
+- `portal/web`: the portal (React, Vite). `npm run build` writes `portal/web/dist`, which the Worker serves as static assets.
+- `backend`: the Python reference engine, the sample workspace generator and the evals.
+- `scripts/deploy.sh`: deploy from the CLI (after `npx wrangler login`) with the sample workspace loaded.
+
+### Local development
 
 ```sh
-npm ci                                   # wrangler for the root deploy config
-npm run check                            # wrangler deploy --dry-run
-(cd api/worker && npm ci && npx tsc --noEmit)
-(cd backend && python -m workspace.generate && python -m unittest discover -s . -t .)
-python -m unittest api.tests.test_contract   # contract suite: starts its own local Worker (wrangler dev)
+npm ci                                       # wrangler, vite, react
+npm run dev                                  # portal with hot reload (API proxied to http://127.0.0.1:8787)
+npm run typecheck                            # portal types
+npm run check                                # build + wrangler deploy --dry-run
 ```
 
-Local dev and the contract tests use `api/worker/wrangler.toml`; production uses `wrangler.jsonc`.
-Copy `.dev.vars.example` to `.dev.vars` for local secrets. `bash scripts/deploy.sh` deploys from the CLI (after
-`npx wrangler login`) with the sample workspace loaded.
+Copy `.dev.vars.example` to `.dev.vars` for local secrets. Local dev and the contract tests use `api/worker/wrangler.toml`. Production uses `wrangler.jsonc`.
 
-## License
+### Tests
+
+```sh
+(cd api/worker && npm ci && npx tsc --noEmit)
+(cd backend && python -m workspace.generate && python -m unittest discover -s . -t .)
+(cd api && python -m unittest discover -s tests -t .)   # starts its own local Worker (wrangler dev)
+```
+
+### License
 
 MIT, see [LICENSE](LICENSE).

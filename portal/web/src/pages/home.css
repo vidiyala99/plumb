@@ -1,0 +1,85 @@
+/* Home (/) and sign-in (/signin): rollout C from portal/design/landing/index.html plus A's receipt line.
+   Everything is scoped under .lp so nothing reaches the app screens. */
+.lp { font: 400 16px/1.5 var(--font); color: var(--ink); }
+.lp .lnav { display: flex; align-items: center; gap: 22px; height: 64px; padding: 0 32px; background: var(--bar); color: var(--bar-ink); }
+.lp .brand { font-size: 17px; color: #fff; }
+.lp .lnav nav { display: flex; gap: 22px; flex: 1; }
+.lp .lnav nav a, .lp .lnav .si { font: 600 14px var(--narrow); color: #c5ccc6; text-decoration: none; transition: color 160ms ease; }
+.lp .lnav nav a[aria-current="page"] { color: #fff; }
+.lp .lnav .end { display: flex; gap: 18px; align-items: center; }
+.lp .b { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 44px; padding: 0 18px; border-radius: 3px; font: 700 15px var(--font); text-decoration: none; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); transition: transform 120ms var(--ease-out), background-color 160ms ease; white-space: nowrap; cursor: pointer; }
+.lp .b:active { transform: scale(0.97); }
+.lp .b.red { background: var(--late); border-color: var(--late); color: #fff; }
+.lp .b.sm { height: 34px; padding: 0 12px; font-size: 14px; }
+.lp .b.dk { background: transparent; color: var(--bar-ink); border-color: #56656a; }
+.lp :focus-visible { outline: 2px solid var(--late); outline-offset: 2px; }
+@media (hover: hover) {
+  .lp .lnav nav a:hover, .lp .lnav .si:hover { color: #fff; }
+  .lp .b.red:hover { background: #a92b15; }
+  .lp .b.dk:hover { background: rgba(255, 255, 255, 0.06); }
+}
+.lp .h { font: 800 52px/1.04 var(--font); letter-spacing: -0.03em; margin: 0; text-wrap: balance; }
+.lp .lede { font-size: 18px; color: var(--ink2); max-width: 46ch; margin: 18px 0 0; text-wrap: pretty; }
+.lp .ctas { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* C: the navy bar grows into the hero; the Audit rises below the copy as a window, cut by the fold. */
+.lp .c-hero { background: var(--bar); color: var(--bar-ink); padding: 64px 32px 0; overflow: hidden; }
+.lp .c-hero .copy { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px 32px; align-items: end; }
+.lp .c-hero .h { font-size: 60px; color: #fff; max-width: 15ch; }
+.lp .c-hero .lede { color: #c5ccc6; }
+.lp .c-hero .ctas { justify-content: flex-end; }
+/* A's receipt line: the demo's real top fix, computed live. Its box is reserved so loading it never moves the window. */
+.lp .receipt { grid-column: 1 / -1; margin: 0; padding-top: 14px; border-top: 1px solid #56656a; font-size: 14px; color: #c5ccc6; min-height: calc(14px + 3em); opacity: 0; transition: opacity 200ms ease; }
+.lp .receipt.on { opacity: 1; }
+.lp .receipt b { color: #fff; }
+.lp .receipt a { color: #fff; font-weight: 600; }
+.lp .window { max-width: 1180px; margin: 36px auto 0; background: var(--sheet); border: 1px solid #56656a; border-bottom: 0; border-radius: 6px 6px 0 0; overflow: hidden; box-shadow: 0 -10px 60px -20px rgba(0, 0, 0, 0.6); }
+.lp .window img { display: block; width: 100%; height: auto; }
+
+.lp .facts { max-width: 1180px; margin: 0 auto; padding: 40px 32px 56px; display: flex; gap: 20px 40px; flex-wrap: wrap; align-items: center; justify-content: space-between; color: var(--ink2); font-size: 15px; }
+.lp .facts p { margin: 0; max-width: 72ch; text-wrap: pretty; }
+.lp .facts b { color: var(--ink); }
+
+/* Sign-in: LangSmith's split. Why on the left (navy), the form on the right, handed to Cloudflare Access. */
+.lp.signin { display: grid; grid-template-columns: 1fr 1fr; min-height: 100dvh; }
+.lp.signin .l { background: var(--bar); color: var(--bar-ink); padding: 44px; display: flex; flex-direction: column; justify-content: space-between; gap: 28px; }
+.lp.signin .l .h { font-size: 40px; color: #fff; max-width: 16ch; }
+.lp.signin .l p { color: #c5ccc6; max-width: 40ch; text-wrap: pretty; }
+.lp.signin .l .fine { font-size: 14px; margin: 0; }
+.lp.signin .r { display: grid; place-items: center; padding: 44px 24px; background: var(--ground); }
+.lp .form { display: block; width: 390px; max-width: 100%; }
+.lp .form h2 { font: 800 24px var(--font); letter-spacing: -0.02em; margin: 0 0 4px; }
+.lp .form .hint { font-size: 14px; color: var(--ink2); margin: 0; }
+.lp .form label { display: block; font: 600 14px var(--font); margin: 18px 0 6px; }
+.lp .form input { box-sizing: border-box; width: 100%; height: 44px; border: 1px solid var(--rule); border-radius: 3px; padding: 0 12px; font: 400 16px var(--font); color: var(--ink); background: #fff; }
+.lp .form input:focus { outline: 2px solid var(--late); outline-offset: 1px; border-color: var(--late); }
+.lp .form .err { font-size: 13px; color: var(--late); margin: 8px 0 0; }
+.lp .form .b { width: 100%; margin-top: 14px; }
+.lp .form .or { display: flex; align-items: center; gap: 10px; color: var(--ink3); font-size: 14px; margin: 14px 0 0; }
+.lp .form .or::before, .lp .form .or::after { content: ""; flex: 1; border-top: 1px solid var(--rule); }
+.lp .form .alt { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 14px; color: var(--ink2); }
+.lp .form .alt a { color: var(--ink); font-weight: 600; }
+
+@media (max-width: 760px) {
+  .lp .lnav { padding: 0 16px; gap: 12px; }
+  .lp .lnav nav, .lp .lnav .gh { display: none; }
+  .lp .lnav .end { margin-left: auto; gap: 12px; }
+  .lp .h, .lp .c-hero .h { font-size: 34px; }
+  .lp .lede { font-size: 16px; }
+  .lp .c-hero { padding: 36px 16px 0; }
+  .lp .c-hero .copy { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .lp .c-hero .ctas { justify-content: flex-start; }
+  .lp .receipt { min-height: calc(14px + 6em); }
+  .lp .window { margin-top: 28px; height: 320px; }
+  .lp .window img { width: 760px; max-width: none; }
+  .lp .facts { padding: 28px 16px 40px; }
+  .lp.signin { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .lp.signin .l { padding: 28px 20px; }
+  .lp.signin .l .h { font-size: 30px; }
+  .lp.signin .r { padding: 28px 16px 40px; display: block; }
+  .lp .form { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp .b, .lp .receipt, .lp .lnav nav a { transition: none; }
+  .lp .b:active { transform: none; }
+}

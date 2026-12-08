@@ -11,6 +11,7 @@ annotation clicks (annotate()) read it, the way a person who was on the call wou
 import base64
 import csv
 import io
+import json
 import random
 from datetime import datetime, timedelta
 
@@ -20,9 +21,9 @@ SEED = 20261207
 CONNECTED = datetime(2026, 11, 30, 10, 0, tzinfo=UTC)  # the workspace connected her tools; older records arrive in one backfill
 OUR_DOMAIN = "lintwise.example"
 OWNERS = [
-    {"id": "71001", "email": f"dana.ortiz@{OUR_DOMAIN}", "firstName": "Dana", "lastName": "Ortiz", "teams": [{"name": "AE"}]},
-    {"id": "71002", "email": f"leo.park@{OUR_DOMAIN}", "firstName": "Leo", "lastName": "Park", "teams": [{"name": "SDR"}]},
-    {"id": "71003", "email": f"kim.achebe@{OUR_DOMAIN}", "firstName": "Kim", "lastName": "Achebe", "teams": [{"name": "SDR"}]},
+    {"id": "71001", "email": f"dana.ortiz@{OUR_DOMAIN}", "firstName": "Dana", "lastName": "Ortiz", "teams": [{"id": "5001", "name": "AE", "primary": True}]},
+    {"id": "71002", "email": f"leo.park@{OUR_DOMAIN}", "firstName": "Leo", "lastName": "Park", "teams": [{"id": "5002", "name": "SDR East", "primary": True}]},
+    {"id": "71003", "email": f"kim.achebe@{OUR_DOMAIN}", "firstName": "Kim", "lastName": "Achebe", "teams": [{"id": "5003", "name": "SDR West", "primary": True}]},
 ]
 AE, SDRS = OWNERS[0], OWNERS[1:]
 SHOWS = {  # campaign slug -> (Socio "Lead Source", first booth day, days, CSV export lag)
@@ -72,10 +73,61 @@ SYL_A = ["Bra", "Cor", "Dal", "Fen", "Gal", "Hes", "Kor", "Lum", "Mar", "Nov", "
 SYL_B = ["ent", "ova", "ith", "ara", "enz", "ion", "ux", "eli", "ora", "ast"]
 KINDS = ["Health", "Pay", "Logistics", "Data", "Cloud", "Robotics", "Analytics", "Insurance", "Games", "Security",
          "Commerce", "Bio"]
+# HubSpot company `industry` (its own enum values) per company-name kind: five verticals a founder would split by.
+INDUSTRY = {"Pay": "FINANCIAL_SERVICES", "Insurance": "FINANCIAL_SERVICES", "Health": "HOSPITAL_HEALTH_CARE",
+            "Bio": "HOSPITAL_HEALTH_CARE", "Data": "COMPUTER_SOFTWARE", "Cloud": "COMPUTER_SOFTWARE", "Analytics": "COMPUTER_SOFTWARE",
+            "Security": "COMPUTER_SOFTWARE", "Logistics": "LOGISTICS_AND_SUPPLY_CHAIN", "Robotics": "LOGISTICS_AND_SUPPLY_CHAIN",
+            "Games": "CONSUMER_SERVICES", "Commerce": "CONSUMER_SERVICES"}
+# Deal `closed_lost_reason` (free text in HubSpot), weighted per vertical: regulated buyers stall in security review.
+LOST = {"No budget this quarter": 3, "Went with CodeRabbit": 3, "Built it in-house": 2, "Went dark after the pilot": 2,
+        "Security review blocked it": 1}
+LOST_TILT = {"FINANCIAL_SERVICES": "Security review blocked it", "HOSPITAL_HEALTH_CARE": "Security review blocked it",
+             "COMPUTER_SOFTWARE": "Built it in-house", "CONSUMER_SERVICES": "No budget this quarter"}
+HISTORY = datetime(2026, 10, 19, tzinfo=UTC)  # 7 weeks before NOW: the window the channel funnels read
+PAST_BEFORE = datetime(2026, 11, 16, tzinfo=UTC)  # leads before this have had time to close (won or lost)
+_OFF = {"hs_analytics_source": "OFFLINE", "hs_analytics_source_data_1": "INTEGRATION", "hs_latest_source": "OFFLINE"}
+FUNNEL_LEADS = [  # (n, campaign, HubSpot source properties, first-email opener, subject)
+    (60, "q4-platform-leaders", {**_OFF, "hs_analytics_source_data_2": "Apollo.io"},
+     "Thanks for the reply to my note last week.", "Re: agent spend at {co}"),
+    (30, "devex-newsletter", {"hs_analytics_source": "EMAIL_MARKETING", "hs_analytics_source_data_1": "devex-newsletter",
+                              "hs_analytics_source_data_2": "pricing link", "hs_latest_source": "EMAIL_MARKETING"},
+     "Thanks for clicking through from our newsletter.", "The newsletter piece on review noise"),
+    (24, "ai-code-review-q4", {"hs_analytics_source": "PAID_SEARCH", "hs_analytics_source_data_1": "ai-code-review-q4",
+                               "hs_analytics_source_data_2": "ai code review tool", "hs_latest_source": "PAID_SEARCH"},
+     "Thanks for asking for a demo.", "Your Lintwise demo request"),
+    (18, "inbound-selfserve", {"hs_analytics_source": "ORGANIC_SEARCH", "hs_analytics_source_data_1": "ai code review tool",
+                               "hs_analytics_source_data_2": "google.com", "hs_latest_source": "ORGANIC_SEARCH"},
+     "Thanks for asking for a demo.", "Your Lintwise demo request"),
+]
 MODELS = {  # her AI SDR's models; sample $/Mtok (in, out), not checked against any price list
     "research-agent": ("anthropic", "claude-haiku-4-5", ("lead-research", "v4"), (1.0, 5.0)),
     "ai-sdr": ("openai", "gpt-4.1-mini", ("first-touch", "v7"), (0.4, 1.6)),
+    "account-scorer": ("anthropic", "claude-haiku-4-5", ("icp-score", "v3"), (1.0, 5.0)),
+    "reply-triage": ("openai", "gpt-4.1-mini", ("reply-triage", "v2"), (0.4, 1.6)),
 }
+# The team's response to account signals (plays()): signal -> (extra signals the tool fired, tool, detail, chance an
+# owner emails the account within 5 days, chance the account books a meeting within 14 days if emailed, if not).
+# Pricing visits and intent surges convert when someone writes; a job change or a hiring post does not (same rate).
+PLAYS = {
+    "pricing_page_visit": (70, "hubspot-web", "/pricing, 2 pages", 0.45, 0.45, 0.03),
+    "intent_surge": (100, "bombora", "topic surge: AI code review", 0.5, 0.3, 0.02),
+    "job_change": (26, "sales-navigator", "new VP Engineering, started this month", 0.45, 0.06, 0.06),
+    "hiring_devex": (22, "apollo", "job post: Developer Productivity Engineer", 0.45, 0.05, 0.05),
+}
+PLAY_NOTE = {"pricing_page_visit": "Saw your team was looking at plans this week, so here is the short version for {co}.",
+             "intent_surge": "Teams at {co} have been reading up on AI code review lately, so a quick note.",
+             "job_change": "Congrats on the new role at {co}.",
+             "hiring_devex": "Saw {co} is hiring a Developer Productivity Engineer."}
+TRIAGE_CLASSES = ("interested", "question", "not_now")
+PROMISES = ("we are soc 2 type ii certified", "self-managed gitlab support ships next week", "no limit on seats at any plan")
+SCORER_OK = (0.97, 0.66)  # chance the account scorer grades by the ICP rule: when the account goes on to meet, when it does not
+TRIAGE_OK = {"class": (0.85, 0.6), "route": (0.95, 0.45), "promise": (0.04, 0.06)}  # same split; promise = a false promise
+ICP_TIERS = {"1": (150, 50), "2": (200, 80)}  # ICP grade A at >= the first, B at >= the second, else C (icp_fit versions)
+
+
+def icp_grade(engineers, version):
+    a, b = ICP_TIERS[version]
+    return "A" if engineers >= a else "B" if engineers >= b else "C"
 
 
 def _h(rng, n=16):
@@ -94,6 +146,7 @@ class Sources:
         self.truth = {"calls": {}, "llm": {}}
         self._names, self._emails, self._hs = set(), set(), 9000000
         self._sdr = 0
+        self.people = {}  # email -> the lead as made: its person, contact, lifecycle list, pain, booth note, past
 
     # ---------------------------------------------------------------- people and companies
     def company(self):
@@ -122,7 +175,8 @@ class Sources:
         return SDRS[self._sdr % 2]
 
     # ---------------------------------------------------------------- one lead, forward in time
-    def lead(self, p, campaign, show_name, t0, *, rating=None, pain=None, past=False):
+    def lead(self, p, campaign, show_name, t0, *, rating=None, pain=None, past=False, via=None):
+        """via: (source properties, opener, subject) for a lead from another channel funnel (outbound, newsletter, ads)."""
         rng, co = self.rng, p["co"]
         owner = AE if rating == "Hot" else self.next_sdr()
         created = t0 + timedelta(hours=rng.uniform(0.3, 3)) if show_name else t0  # a demo form creates the contact itself
@@ -130,9 +184,11 @@ class Sources:
         life = [("lead", created, "INTEGRATION")]  # lifecyclestage history, appended as it happens
         contact = {"id": cid, "properties": {"hs_object_id": cid, "email": p["email"], "firstname": p["first"],
                                               "lastname": p["last"], "jobtitle": p["title"], "company": co["name"],
-                                              "hubspot_owner_id": owner["id"], "lead_campaign": campaign},
+                                              "hubspot_owner_id": owner["id"], "lead_campaign": campaign, **(via[0] if via else {})},
                    "createdAt": iso(created), "archived": False, "_life": life}
         self.contacts.append(contact)
+        self.people[p["email"]] = {"p": p, "contact": contact, "life": life, "pain": pain, "note": PAINS[pain][0].format(tool=co["tool"]) if pain else None,
+                                   "past": past, "owner": owner}
 
         # her AI SDR: research the lead, then draft the first touch
         sources = [f"careers page: {co['engineers']} engineers listed", f"engineering blog: the engineering org uses {co['tool']}"]
@@ -154,7 +210,7 @@ class Sources:
         wrong_persona = rng.random() < 0.09
         value = PAINS[pain][3] if pain else "measure and cut what your coding agents cost"
         congrats = " Congrats on the Series C." if flaw == "series" else ""
-        hello = f"Good to meet you at {show_name}." if show_name else "Thanks for asking for a demo."
+        hello = via[1] if via else f"Good to meet you at {show_name}." if show_name else "Thanks for asking for a demo."
         if leader != wrong_persona:
             body = (f"Hi {p['first']},\n\n{hello} Teams like yours use Lintwise to {value} "
                     f"across every team's agents.{congrats}\n\nWorth a look for your org?\n\n{owner['firstName']}")
@@ -171,14 +227,15 @@ class Sources:
             return self.product(p, campaign, t0)
         delay = rng.triangular(2, 34, 9) if owner is AE else rng.triangular(5, 80, 28)
         sent = max(t0 + timedelta(hours=delay), t + timedelta(minutes=8))
-        subject = f"Following up from {show_name}" if show_name else "Your Lintwise demo request"
+        subject = via[2] if via else f"Following up from {show_name}" if show_name else "Your Lintwise demo request"
         first = self.mail(owner["email"], p["email"], subject, body, sent)
         if sent <= NOW:
             draft["links"]["gmail_message_id"] = first["id"]
         self.product(p, campaign, t0)
 
+        # owner 18:40: emailing early "almost makes no difference" for her buyers; a small effect, not the old 0.45 vs 0.2
         fast = (sent - t0) <= timedelta(hours=24)
-        if rng.random() > (0.45 if fast else 0.2) + (0.08 if rating == "Hot" else 0):
+        if rng.random() > (0.3 if fast else 0.26) + (0.08 if rating == "Hot" else 0):
             return
         topic = rng.choice(list(TOPICS)) if rng.random() < 0.6 else None
         rt = sent + timedelta(hours=rng.uniform(3, 70))
@@ -330,9 +387,128 @@ class Sources:
         self.booth("kubecon-2026")
         self.booth("reinvent-2026")
         self.inbound()
+        main, self.rng = self.rng, random.Random(SEED + 3)  # the funnels added later draw their own stream
+        for ch in FUNNEL_LEADS:
+            self.funnel_leads(*ch)
+        self.rng = main
         self.channels()
+        self.tools()
+        self.plays()  # adds meetings and deals: before accounts() and firms() read them
         self.accounts()
+        self.firms()
+        self.agents()
         return self
+
+    def funnel_leads(self, n, campaign, props, opener, subject):
+        """Leads from the outbound sequence, the newsletter, paid search and organic, spread over the 7 weeks before NOW."""
+        for _ in range(n):
+            p = self.person(self.company())
+            t0 = HISTORY + timedelta(hours=self.rng.uniform(0, 24 * 47))
+            self.lead(p, campaign, None, t0, past=t0 < PAST_BEFORE, via=(props, opener, subject.format(co=p["co"]["name"])))
+
+    def tools(self):
+        """Top-of-funnel counts the CRM never sees per lead (send_stats, one row per campaign per day) and account
+        signals, as the agent bridge would send them (drafts, api/worker/src/ingest.ts). Own RNG. The week from
+        Nov 30 has four causes the API should raise: outbound's new list bounces, the newsletter lands in Gmail's
+        promotions tab (opens drop), a paused ad group (CTR drops), a broken signup form on Safari (signups drop)."""
+        rng = random.Random(SEED + 4)
+        self.stats, self.signals = [], []
+        jit = lambda x, sd=0.08: max(0, round(x * rng.gauss(1, sd)))  # noqa: E731
+        day = HISTORY
+        while day < NOW.replace(hour=0, minute=0, second=0):
+            d, wk, last = day.date().isoformat(), day.weekday() < 5, day >= CONNECTED.replace(hour=0)
+            rows = []
+            if day.weekday() == 1:  # newsletter goes out on Tuesdays
+                sent = jit(4200, 0.03)
+                dl = sent - jit(sent * 0.022)
+                op = jit(dl * (0.21 if last else 0.36))
+                rows.append(("hubspot-marketing", "email_marketing", "devex-newsletter", {"sent": sent, "delivered": dl, "bounced": sent - dl,
+                             "opened": op, "clicked": jit(dl * 0.031), "spam": jit(dl * 0.0004, 0.5), "unsub": jit(dl * 0.003, 0.3)}))
+            if wk:
+                sent = jit(190, 0.05)
+                bounce = 0.094 if last else 0.021
+                dl = sent - jit(sent * bounce, 0.15)
+                rep_ = jit(dl * 0.026, 0.3)
+                rows.append(("apollo", "outbound", "q4-platform-leaders", {"sent": sent, "delivered": dl, "bounced": sent - dl,
+                             "replied": rep_, "positive": jit(rep_ * (0.28 if last else 0.4), 0.3), "unsub": jit(dl * 0.006, 0.4)}))
+            imp = jit(16000 if wk else 7000)
+            clk = jit(imp * (0.0046 if last else 0.0072))
+            rows.append(("google-ads", "paid", "ai-code-review-q4", {"impressions": imp, "clicked": clk, "spend_usd": round(clk * rng.uniform(3.6, 4.4), 2)}))
+            vis = jit(1100 if wk else 600)
+            sig = jit(vis * (0.0045 if last else 0.009), 0.25)
+            rows.append(("plausible", "inbound", "site", {"visitors": vis, "signups": sig, "activated": jit(sig * 0.35, 0.3)}))
+            for tool, ch, camp, m in rows:
+                self.stats.append({"event_name": "send_stats", "system": tool, "source_ref": f"{tool}:stats:{camp}:{d}", "person_key": None,
+                                   "account_key": None, "occurred_at": iso(day + timedelta(hours=23, minutes=59)), "unit": "aggregate",
+                                   "fields": {"channel": ch, "tool": tool, "campaign": camp, "day": d, **m}})
+            day += timedelta(days=1)
+        # account signals: who fired them is the tool; whether anyone acted is read from the log, never written here
+        accounts = {}
+        for c in self.contacts:
+            accounts.setdefault(c["properties"]["email"].split("@")[1], datetime.strptime(c["createdAt"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC))
+        met = {}
+        for e in self.gcal:
+            for a in e["attendees"]:
+                k = a["email"].split("@")[1]
+                if k != OUR_DOMAIN:
+                    met.setdefault(k, datetime.strptime(e["created"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC))
+        emailed = {m["payload"]["headers"][1]["value"].split("@")[1] for m in self.gmail if "SENT" in m["labelIds"]}
+        quiet = sorted(k for k in accounts if k not in emailed)
+        anyk = sorted(accounts)
+
+        def fire(kind, tool, k, at, detail):
+            if HISTORY <= at <= NOW:
+                self.signals.append({"event_name": "signal", "system": tool, "source_ref": f"{tool}:signal:{kind}:{k}:{iso(at)}", "person_key": None,
+                                     "account_key": k, "occurred_at": iso(at), "unit": "signal",
+                                     "fields": {"signal_type": kind, "source_tool": tool, "detail": detail}})
+        for k in rng.sample(sorted(met), min(8, len(met))):  # pricing visits right before a meeting is booked
+            fire("pricing_page_visit", "hubspot-web", k, met[k] - timedelta(days=rng.uniform(1, 3)), "/pricing, 3 pages, 4 min")
+        for k in rng.sample(quiet, min(22, len(quiet))):  # and on accounts nobody ever emailed: the ignored high-yield signal
+            fire("pricing_page_visit", "hubspot-web", k, accounts[k] + timedelta(days=rng.uniform(0.2, 2)), "/pricing, 2 pages")
+        for kind, tool, n, detail in (("job_change", "sales-navigator", 20, "new VP Engineering, started this month"),
+                                      ("intent_surge", "bombora", 45, "topic surge: AI code review"),
+                                      ("hiring_devex", "apollo", 18, "job post: Developer Productivity Engineer")):
+            for k in rng.sample(anyk, n):
+                fire(kind, tool, k, HISTORY + timedelta(hours=rng.uniform(0, 24 * 48)), detail)
+        # the team's clicks on the incidents page (POST /incidents/{id}/status), as the Worker writes them; outbound's
+        # bounce spike was marked resolved on Dec 2 but kept bouncing, so it reads regressed
+        self.incident_status = [{"event_name": "incident_status", "system": "plumb", "source_ref": f"plumb:incident:{i}:{at}", "person_key": None,
+                                 "account_key": None, "occurred_at": at, "unit": "state",
+                                 "fields": {"incident": i, "status": st, "by": by, "note": note}}
+                                for i, st, at, by, note in (
+                                    ("outbound:bounce_rate", "acknowledged", "2026-12-01T17:10:00Z", "leo.park@" + OUR_DOMAIN, None),
+                                    ("outbound:bounce_rate", "resolved", "2026-12-02T16:00:00Z", "leo.park@" + OUR_DOMAIN, "paused the Nov 30 list import"),
+                                    ("email_marketing:open_rate", "acknowledged", "2026-12-03T15:30:00Z", "kim.achebe@" + OUR_DOMAIN, "checking placement"),
+                                    ("signal:pricing_page_visit", "acknowledged", "2026-12-05T15:00:00Z", "dana.ortiz@" + OUR_DOMAIN, None),
+                                    ("monitor:trial_no_touch_72h", "resolved", "2026-12-07T08:00:00Z", "kim.achebe@" + OUR_DOMAIN, "emailed the trial"))]
+        for c in self.contacts:  # a newsletter click a moment before the lead form
+            if c["properties"]["lead_campaign"] == "devex-newsletter":
+                fire("email_click", "hubspot-marketing", c["properties"]["email"].split("@")[1],
+                     datetime.strptime(c["createdAt"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC) - timedelta(minutes=40), "newsletter link: pricing")
+
+    def firms(self):
+        """HubSpot companies (name, domain, industry) and each contact's contact_to_company association; a lost deal's
+        closed_lost_reason. No RNG on the main stream (an id and 1 in 12 unknown industries come from a hash of the
+        name; reasons from their own seeded RNG), so the rest of the sample is unchanged."""
+        self.companies = []
+        by_name = {}
+        for c in self.contacts:
+            name = c["properties"]["company"]
+            if name not in by_name:
+                h = int(sha([name])[:8], 16)
+                ind = None if h % 12 == 0 else INDUSTRY[name.split()[-1]]
+                by_name[name] = {"id": str(30000000 + h % 9000000), "properties": {"name": name, "domain": c["properties"]["email"].split("@")[1],
+                                                                                 "industry": ind}, "archived": False}
+                self.companies.append(by_name[name])
+            c["associations"] = {"companies": {"results": [{"id": by_name[name]["id"], "type": "contact_to_company"}]}}
+        rng = random.Random(SEED + 2)
+        for d in self.deals:
+            if [v for v, t in d["_stages"] if t <= NOW][-1] != "closedlost":
+                continue
+            first = d["associations"]["contacts"]["results"][0]["id"]
+            ind = by_name[next(c["properties"]["company"] for c in self.contacts if c["id"] == first)]["properties"]["industry"]
+            w = {k: v + (4 if LOST_TILT.get(ind) == k else 0) for k, v in LOST.items()}
+            d["properties"]["closed_lost_reason"] = rng.choices(list(w), list(w.values()))[0]
 
     def accounts(self):
         """Account-based deals: every contact at the deal's company is on the deal (HubSpot deal_to_contact), the first
@@ -363,6 +539,8 @@ class Sources:
         }
         for c in self.contacts:
             p = c["properties"]
+            if p.get("hs_analytics_source"):  # a funnel lead came with its source
+                continue
             if p["lead_campaign"] in SHOWS:
                 p.update(hs_analytics_source="OFFLINE", hs_analytics_source_data_1="INTEGRATION",
                          hs_analytics_source_data_2=SHOWS[p["lead_campaign"]][0], hs_latest_source="OFFLINE")
@@ -372,6 +550,116 @@ class Sources:
             d1, d2 = rng.choice(web[src][2])
             p.update(hs_analytics_source=src, hs_analytics_source_data_1=d1, hs_analytics_source_data_2=d2,
                      hs_latest_source=rng.choice([src, src, "DIRECT_TRAFFIC", "EMAIL_MARKETING"]))
+
+
+    # ---------------------------------------------------------------- the team acting on signals, and two more agents
+    def _met(self, domain, t0, days=14):
+        """Did the account book a meeting in [t0, t0 + days]? (gcal: created = when it was booked)."""
+        end = t0 + timedelta(days=days)
+        return any(a["email"].split("@")[1] == domain and t0 <= _dt(e["created"]) <= end for e in self.gcal for a in e["attendees"])
+
+    def plays(self):
+        """Each signal type in PLAYS: the tool fires more of them, an owner emails some accounts within 5 days, and the
+        account books a meeting (or not) at the play's rate for its arm. Only the rates are set here; who met, and whether
+        acting on a signal mattered, is what the log then shows. Own RNG; meetings via _meeting (deal, call, no-show)."""
+        main = self.rng
+        first = {}  # account domain -> its first lead in the CRM (the person we write to)
+        for e, x in sorted(self.people.items(), key=lambda kv: (kv[1]["contact"]["createdAt"], kv[0])):
+            first.setdefault(e.split("@")[1], x)
+        email_of = {x["contact"]["id"]: e for e, x in self.people.items()}
+        dealt = {email_of[c["id"]].split("@")[1] for d in self.deals for c in d["associations"]["contacts"]["results"]}  # accounts with a deal
+        for kind, (extra, tool, detail, act, yes, no) in PLAYS.items():
+            self.rng = rng = random.Random(f"{SEED + 5}:{kind}")  # one stream per signal type: tuning one leaves the rest
+            have = {s["account_key"] for s in self.signals if s["fields"]["signal_type"] == kind}
+            # accounts in the CRM before Nov 16 and not yet in a deal: the replay needs windows that have closed
+            pool = sorted(k for k in set(first) - have - dealt if _dt(first[k]["contact"]["createdAt"]) < PAST_BEFORE)
+            for k in rng.sample(pool, min(extra, len(pool))):
+                lo = max(HISTORY, _dt(first[k]["contact"]["createdAt"]))  # the tools watch accounts already in the CRM
+                at = lo + (NOW - timedelta(days=1) - lo) * rng.random()
+                self.signals.append({"event_name": "signal", "system": tool, "source_ref": f"{tool}:signal:{kind}:{k}:{iso(at)}", "person_key": None,
+                                     "account_key": k, "occurred_at": iso(at), "unit": "signal",
+                                     "fields": {"signal_type": kind, "source_tool": tool, "detail": detail}})
+            seen = set()
+            for s in sorted((s for s in self.signals if s["fields"]["signal_type"] == kind), key=lambda s: (s["occurred_at"], s["account_key"])):
+                k, t0 = s["account_key"], _dt(s["occurred_at"])
+                if k in seen or k not in first or t0 < _dt(first[k]["contact"]["createdAt"]):
+                    continue  # nobody can act on an account before it is in the CRM
+                seen.add(k)
+                x = first[k]
+                p, owner = x["p"], x["owner"]
+                sent = t0 + timedelta(days=rng.uniform(0.2, 5)) if rng.random() < act else None
+                if sent and sent <= NOW:
+                    body = (f"Hi {p['first']},\n\n{PLAY_NOTE[kind].format(co=p['co']['name'])} Teams like yours use Lintwise to measure "
+                            f"and cut what their coding agents cost.\n\nWorth a look?\n\n{owner['firstName']}")
+                    mail = self.mail(owner["email"], p["email"], f"{p['co']['name']} and AI code review", body, sent)
+                else:
+                    mail = None
+                if rng.random() >= (yes if sent else no) or k in dealt or self._met(k, t0):
+                    continue
+                if mail:
+                    rt = sent + timedelta(days=rng.uniform(0.3, 3))
+                    reply = self.mail(p["email"], owner["email"], "Re: " + mail["payload"]["headers"][2]["value"],
+                                      rng.choice(["Yes, happy to talk next week.", "Good timing, we are looking at this now. Send me some times.",
+                                                  "Interested. Happy to set up a pilot."]), rt, parent=mail)
+                    booked = rt + timedelta(hours=rng.uniform(1, 20))
+                else:  # they came back on their own: answered our last email, then booked
+                    booked = t0 + timedelta(days=rng.uniform(1, 12))
+                    ours = [m for m in self.gmail if "SENT" in m["labelIds"] and m["payload"]["headers"][1]["value"] == p["email"]
+                            and int(m["internalDate"]) < booked.timestamp() * 1000]
+                    if ours and booked <= NOW:
+                        last = max(ours, key=lambda m: int(m["internalDate"]))
+                        lt = datetime.fromtimestamp(int(last["internalDate"]) / 1000, UTC)
+                        self.rng = random.Random(f"{SEED}:{k}:{kind}")  # its own ids: the play's stream stays as it was
+                        self.mail(p["email"], owner["email"], "Re: " + last["payload"]["headers"][2]["value"],
+                                  "We have been looking at this again. Happy to find a time.", lt + (booked - lt) / 2, parent=last)
+                        self.rng = rng
+                if booked <= NOW:
+                    x["life"].append(("salesqualifiedlead", booked, "CRM_UI"))
+                    self._meeting(p, booked, x["pain"], x["note"], x["contact"], x["life"], booked < PAST_BEFORE)
+                    dealt.add(k)
+        self.rng = main
+
+    def agents(self):
+        """Two more of her AI SDR's agents, logged like the others: the account scorer grades every new lead A/B/C, and
+        reply triage classifies each reply, routes it to an owner and drafts the answer. How often each gets it right
+        is drawn per lead with the odds split on whether the account went on to meet within 14 days (SCORER_OK,
+        TRIAGE_OK): the same joint data as an agent whose misses cost meetings. Own RNG. `truth` holds whether each
+        triage class was right, which only the owner's annotation clicks read."""
+        main = self.rng
+        self.rng = rng = random.Random(SEED + 6)
+        cid_of = {e: x["contact"]["id"] for e, x in self.people.items()}
+        for e, x in self.people.items():
+            c, co = x["contact"], x["p"]["co"]
+            t = _dt(c["createdAt"]) + timedelta(minutes=1)
+            want = icp_grade(co["engineers"], "2")
+            ok = rng.random() < SCORER_OK[0 if self._met(e.split("@")[1], t) else 1]
+            got = want if ok else rng.choice([g for g in "ABC" if g != want])
+            self.llm_call("account-scorer", t, {"company": co["name"], "engineers": co["engineers"], "tool": co["tool"]},
+                          f"{got}: about {co['engineers']} engineers on {co['tool']}", c["id"])
+        for m in sorted((m for m in self.gmail if "INBOX" in m["labelIds"]), key=lambda m: int(m["internalDate"])):
+            frm = m["payload"]["headers"][0]["value"]
+            x = self.people.get(frm)
+            if not x:
+                continue
+            at = datetime.fromtimestamp(int(m["internalDate"]) / 1000, UTC) + timedelta(minutes=2)
+            text = base64.urlsafe_b64decode(m["payload"]["body"]["data"] + "==").decode()
+            # her rule (what her labels hold): a pricing question is a buying signal, so it is "interested"
+            true = "interested" if "pricing" in text.lower() or "?" not in text or "pilot" in text else "question"
+            met = 0 if self._met(frm.split("@")[1], at) else 1
+            cls = true if rng.random() < TRIAGE_OK["class"][met] else rng.choice([k for k in TRIAGE_CLASSES if k != true])
+            owner = x["owner"]["email"]
+            route = owner if rng.random() < TRIAGE_OK["route"][met] else rng.choice([o["email"] for o in OWNERS if o["email"] != owner])
+            draft = "Thanks for the reply. Happy to walk you through it; here is a link to book a time."
+            if rng.random() < TRIAGE_OK["promise"][met]:
+                draft += " " + rng.choice(PROMISES).capitalize() + "."
+            call = self.llm_call("reply-triage", at, {"reply": text, "from": frm, "account_owner": owner, "classes": list(TRIAGE_CLASSES)},
+                                 json.dumps({"class": cls, "route_to": route, "draft": draft}), cid_of[frm])
+            self.truth["llm"][call["id"]] = cls == true
+        self.rng = main
+
+
+def _dt(s):
+    return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
 
 
 def files(src):
@@ -407,6 +695,9 @@ def files(src):
     out.update({"hubspot/owners.json": json.dumps({"results": OWNERS}, indent=1),
                 "hubspot/contacts.json": json.dumps({"results": src.contacts}, indent=1),
                 "hubspot/deals.json": json.dumps({"results": src.deals}, indent=1),
+                "hubspot/companies.json": json.dumps({"results": src.companies}, indent=1),
+                "tools/send_stats.jsonl": dump(src.stats), "tools/signals.jsonl": dump(src.signals),
+                "tools/incident_status.jsonl": dump(src.incident_status),
                 "gmail/messages.jsonl": dump(src.gmail), "gcal/events.json": json.dumps({"items": src.gcal}, indent=1),
                 "recorder/transcripts.jsonl": dump(src.recorder), "segment/tracks.jsonl": dump(src.segment),
                 "llm/calls.jsonl": dump([r for r in src.llm if r["created_at"] <= iso(NOW)])})

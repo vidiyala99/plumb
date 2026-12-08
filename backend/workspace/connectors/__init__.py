@@ -34,8 +34,8 @@ def external(*emails):
     return next((e.lower() for e in emails if e and domain(e) != OUR_DOMAIN), None)
 
 
-def event(name, fields, *, system, source_ref, unit, raw_row, occurred, observed, person, caveats=(), origin="history"):
-    row = {"v": V, "kind": "event", "mapping_version": MAPPING, "event_name": name, "account_key": domain(person),
+def event(name, fields, *, system, source_ref, unit, raw_row, occurred, observed, person, caveats=(), origin="history", account=None):
+    row = {"v": V, "kind": "event", "mapping_version": MAPPING, "event_name": name, "account_key": account or domain(person),
            "person_key": person, "source": {"system": system, "source_ref": source_ref, "account_ref": None,
                                             "origin": origin, "snapshot_as_of": observed if origin == "snapshot" else None},
            "occurred_at": occurred, "occurred_at_precision": "exact" if occurred else "none", "observed_at": observed,
@@ -65,8 +65,8 @@ def load(path):
 
 
 def modules():
-    from . import gcal, gmail, hubspot, llmlog, recorder, segment, socio
-    return [socio, hubspot, gmail, gcal, recorder, segment, llmlog]
+    from . import gcal, gmail, hubspot, llmlog, recorder, segment, socio, tools
+    return [socio, hubspot, gmail, gcal, recorder, segment, llmlog, tools]
 
 
 def ingest(raw_dir, log=()):

@@ -1,0 +1,141 @@
+/* Evaluators, Review and Experiments (pages/Evaluators.tsx, Annotation.tsx, Experiments.tsx), World B "Daylight canvas".
+   Matches the Overview standard measured in briefs/evals-reference.motion.json: white blocks lifted by --lift at 14px
+   radius, the outcome panel in the Do-this-now warm tint at 16px, type only from the app.css roles, red only for state
+   and the one primary action. Motion: the drawer opens with Expand (220ms, the app ease); buttons press to .97; nothing
+   idles. */
+.ev { display: grid; gap: var(--sec); font-variant-numeric: tabular-nums; }
+.ev .crumbs { margin: 0 0 -16px; font: var(--t-meta); }
+.ev .mu { color: var(--ink3); font: var(--t-meta); }
+.ev .late { color: var(--late); }
+.ev .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; height: auto; padding: 0 16px; text-decoration: none; font: var(--t-meta); font-weight: 600; }
+.ev .btn:hover { border-color: var(--ink3); }
+.ev .btn.primary:hover { background: #a92b15; border-color: #a92b15; }
+.ev .btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }
+.ev .btn.dark:hover { background: #2c3a3e; }
+.ev .linkbtn { background: none; border: 0; padding: 0; font: var(--t-meta); font-weight: 600; color: var(--ink2); text-decoration: none; text-underline-offset: 3px; cursor: pointer; justify-self: start; align-self: flex-start; min-height: 32px; }
+.ev .linkbtn:hover { color: var(--ink); text-decoration: underline; }
+/* links: underline on hover only, except links inside running prose */
+.ev a { text-decoration: none; }
+.ev a:hover { text-decoration: underline; }
+.ev .why a, .ev .sub a, .ev-foot a, .ev-drawer p a, .ev .empty a { text-decoration: underline; }
+.ev a.btn:hover { text-decoration: none; }
+.ev-head { display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; }
+.ev-head h1 { font: var(--t-page); letter-spacing: -0.015em; }
+.ev-head .sub { margin-top: 6px; font: var(--t-body); color: var(--ink2); max-width: 68ch; }
+.ev-h { font: var(--t-section); letter-spacing: -0.01em; margin: 0 0 14px; display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; }
+.ev-h .tot { margin-left: auto; font: var(--t-meta); font-weight: 600; color: var(--ink2); }
+.ev-blk { background: var(--sheet); border-radius: 14px; box-shadow: var(--lift); padding: 20px 22px; min-width: 0; margin: 0; }
+.ev-foot { margin: 0; max-width: 90ch; }
+
+/* the outcome first: what the graders guard and how sure we are, then the one action that moves it */
+.ev-now { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--gut); border-radius: 16px; padding: 24px 28px 26px;
+  background: linear-gradient(100deg, #fff3ee 0%, #ffffff 58%); box-shadow: 0 0 0 1px #f1cfc6, var(--lift); }
+.ev-now .act { font: var(--t-figure); letter-spacing: -0.015em; margin: 0 0 10px; max-width: 30ch; text-wrap: balance; }
+.ev-now .why { margin: 0 0 18px; color: var(--ink2); font: var(--t-body); max-width: 68ch; text-wrap: pretty; }
+.ev-now .why b { color: var(--ink); font-weight: 600; }
+.ev-now .btns { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.ev-facts { margin: 0; align-self: center; display: grid; gap: 4px; border-left: 1px solid var(--hair); padding-left: 24px; }
+.ev-facts div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-height: 40px; }
+.ev-facts dt { font: var(--t-meta); color: var(--ink2); }
+.ev-facts dd { margin: 0; font: var(--t-money); color: var(--ink); }
+.ev-facts dd.late { color: var(--late); }
+
+/* one row per grader: who it is | the outcome it moves | pass rate by day | trust | the one action */
+.ev-rows { list-style: none; padding: 4px 22px; }
+.ev-rows > li { border-top: 1px solid var(--hair); }
+.ev-rows > li:first-child { border-top: 0; }
+.ev-row, .ev-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1.7fr) minmax(0, 1.9fr) minmax(0, 1.6fr); gap: 8px 20px; align-items: start; padding: 18px 0; }
+.ev-rows.meet .ev-row, .ev-rows.meet .ev-cols { grid-template-columns: minmax(0, 2.6fr) minmax(0, 2.2fr) minmax(0, 1.6fr) minmax(0, 1.7fr) minmax(0, 1.6fr); }
+.ev-row { cursor: pointer; }
+.ev-row .out .xp-pair.sm { grid-template-columns: max-content minmax(40px, 1fr) max-content; flex: 1 1 100%; max-width: 280px; }
+.ev-h .ev-later { font: var(--t-meta); color: var(--ink3); }
+.ev-now .act .big.up { color: var(--met); }
+.ev-row > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ev-row .nm { font: var(--t-label); color: var(--ink); text-decoration: none; background: none; border: 0; padding: 0 0 0 18px; text-align: left; cursor: pointer; position: relative; min-height: 32px; }
+.ev-row .nm::before { content: ""; position: absolute; left: 2px; top: 9px; width: 7px; height: 7px; border-right: 1.5px solid var(--ink3); border-bottom: 1.5px solid var(--ink3); transform: rotate(-45deg); transition: transform 150ms var(--ease); }
+.ev-row .nm[aria-expanded="true"]::before { transform: rotate(45deg); }
+.ev-row:hover .nm { text-decoration: underline; }
+.ev-row .nm2 { font: var(--t-meta); font-weight: 600; color: var(--ink2); }
+.ev-row b { font: var(--t-money); color: var(--ink); }
+.ev-row b.late { color: var(--late); }
+.ev-row .pass { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 10px; }
+.ev-row .do { align-items: flex-start; gap: 6px; }
+.ev-row .do { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.ev-rows > li.ev-cols { gap: 8px 20px; padding: 14px 0 8px; border-top: 0; font: var(--t-meta); font-weight: 600; color: var(--ink2); }
+.ev-rows > li.ev-cols + li { border-top: 1px solid var(--rule); }
+.ev-now .act .big { display: block; font: var(--t-hero); letter-spacing: -0.02em; }
+.ev-now .act .big.late { color: var(--late); }
+/* agreement with her labels; the tick is the 80% trust line */
+.ev-meter { display: flex; align-items: center; gap: 10px; width: 100%; }
+.ev-meter b { font: var(--t-money); min-width: 4ch; }
+.ev-meter .track { position: relative; flex: 1; max-width: 120px; height: 10px; }
+.ev-meter i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--met); }
+.ev-meter i.bad { background: var(--late); }
+.ev-meter s { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 1.5px solid var(--ink2); }
+.ev-trend { display: flex; align-items: center; gap: 8px; }
+.ev-trend svg { flex: none; overflow: visible; }
+.ev-trend polyline { fill: none; stroke: var(--ink2); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.ev-trend circle { fill: var(--ink2); }
+.ev-trend .mid { stroke: var(--hair); stroke-dasharray: 2 3; }
+.ev-drawer { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 28px; padding: 4px 0 22px; }
+.ev-drawer h3 { font: var(--t-meta); font-weight: 600; color: var(--ink); margin: 0 0 6px; }
+.ev-drawer p { margin: 6px 0 0; }
+.ev-drawer a { font: var(--t-meta); font-weight: 600; color: var(--ink); }
+.ev-sets { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ev-rows > li.on { background: linear-gradient(180deg, var(--hover), transparent 120px); margin: 0 -22px; padding: 0 22px; }
+
+/* review: one verdict, the answer beside it */
+.ev-review { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--gut); align-items: start; }
+.ev-claim .who { margin: 0 0 8px; font: var(--t-body); font-weight: 600; }
+.ev-claim h2 { font: var(--t-section); margin: 0 0 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ev-claim h3 { font: var(--t-label); margin: 20px 0 8px; }
+.ev-claim .claim { font: var(--t-label); font-weight: 500; margin: 0; max-width: 68ch; padding: 14px 16px; background: var(--well); border-radius: 10px; }
+.ev-verdict { font: var(--t-meta); font-weight: 600; padding: 2px 10px; border-radius: 6px; background: #e3f1e9; color: var(--met); }
+.ev-verdict.bad { background: var(--sel); color: var(--late); }
+.ev-given { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0; font: var(--t-body); }
+.ev-given dt { color: var(--ink2); font: var(--t-meta); font-weight: 600; padding-top: 2px; }
+.ev-given dd { margin: 0; max-width: 70ch; }
+.ev-given ul { margin: 0; padding-left: 18px; }
+.ev-given .said { font-style: italic; }
+.ev-raw { margin-top: 18px; }
+.ev-raw summary { cursor: pointer; font: var(--t-meta); font-weight: 600; color: var(--ink2); min-height: 32px; display: inline-flex; align-items: center; }
+.ev-raw pre { font: var(--t-meta); font-family: var(--mono); background: var(--ground); border-radius: 8px; padding: 12px; overflow: auto; max-height: 360px; }
+.ev-answer { display: grid; gap: 14px; position: sticky; top: 20px; }
+.ev-answer .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ev .ev-big { min-height: 56px; font: var(--t-label); gap: 8px; }
+.ev-done h1 { font: var(--t-figure); margin: 0 0 8px; }
+
+@media (prefers-reduced-motion: reduce) { .ev .btn, .ev-row .nm::before { transition: none; } }
+@media (max-width: 1100px) {
+  .ev-row, .ev-rows.meet .ev-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ev-rows > li.ev-cols { display: none; }
+  .ev-rows > li.ev-cols + li { border-top: 0; }
+  .ev-row [data-label]::before { content: attr(data-label); flex-basis: 100%; font: var(--t-meta); font-weight: 600; color: var(--ink2); }
+  .ev-row .out { flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 4px 10px; }
+  .ev-row .who, .ev-row .do { grid-column: 1 / -1; }
+  .ev-row .do { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+}
+@media (max-width: 900px) {
+  .ev-now, .ev-review { grid-template-columns: minmax(0, 1fr); }
+  .ev-facts { border-left: 0; padding-left: 0; border-top: 1px solid var(--hair); padding-top: 12px; }
+  .ev-drawer { grid-template-columns: minmax(0, 1fr); }
+  .ev-answer { position: static; }
+}
+@media (max-width: 600px) {
+  .ev-now { padding: 18px 16px 20px; }
+  .ev-rows { padding: 4px 16px; }
+  .ev-rows > li.on { margin: 0 -16px; padding: 0 16px; }
+  .ev-row, .ev-rows.meet .ev-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .ev-row .out, .ev-row .trust { flex-direction: row; flex-wrap: wrap; column-gap: 6px; align-items: baseline; }
+  .ev-row .do .btn { width: 100%; }
+  .ev-given { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
+  .ev-given dd { margin-bottom: 8px; }
+}
+/* the calibration line under a check's name: one line, the proof behind details */
+.ev-learn { margin-top: 4px; font: var(--t-meta); color: var(--ink3); }
+.ev-learn summary { cursor: pointer; list-style: none; }
+.ev-learn summary::-webkit-details-marker { display: none; }
+.ev-learn summary::after { content: " · details"; text-decoration: underline; }
+.ev-learn.up summary { color: var(--met); }
+.ev-learn[open] summary::after { content: " · hide"; }
+.ev-learn p { margin: 6px 0 0; max-width: 60ch; }

@@ -89,13 +89,17 @@ DEAL_OUTCOMES = ("won", "lost", "open")
 
 
 def deal_path(own):
-    """[(dealstage, at)] from a deal's own events (sorted by time): each change of value, repeats dropped. A deal with no
-    stage history enters the stage on its record at creation."""
-    hist = [(e["fields"]["stage"], event_time(e)) for e in own
-            if e["fields"].get("action") == "stage_changed" and e["raw"]["row"]["property"] == "dealstage"]
+    """[(stage, at)] from a deal's own events (sorted by time): each change of value, repeats dropped. HubSpot: its
+    dealstage history, else the stage on its record at creation. Any other CRM (agent bridge): the stage its
+    deal_created row names, then each stage_changed row's stage."""
+    c = next(e for e in own if e["fields"].get("action") == "deal_created")
+    hub = c["source"]["system"] == "hubspot"
+    hist = [(e["fields"]["stage"], event_time(e)) for e in own if e["fields"].get("action") == "stage_changed"
+            and (e["raw"]["row"]["property"] == "dealstage" if hub else bool(e["fields"].get("stage")))]
+    if not hub and c["fields"].get("stage"):
+        hist.insert(0, (c["fields"]["stage"], event_time(c)))
     if not hist:
-        c = next(e for e in own if e["fields"].get("action") == "deal_created")
-        hist = [(c["raw"]["row"]["properties"].get("dealstage") or "unknown", event_time(c))]
+        hist = [((c["raw"]["row"]["properties"].get("dealstage") if hub else None) or "unknown", event_time(c))]
     out = []
     for k, at in sorted(hist, key=lambda x: x[1]):
         if not out or out[-1][0] != k:
@@ -104,7 +108,9 @@ def deal_path(own):
 
 
 def deal_outcome(stage):
-    return {"closedwon": "won", "closedlost": "lost"}.get(stage, "open")
+    """won / lost / open. HubSpot's closedwon / closedlost; another CRM may say won, Closed Won, closed-lost..."""
+    s = "".join(ch for ch in stage.lower() if ch.isalpha())
+    return "won" if s in ("closedwon", "won") else "lost" if s in ("closedlost", "lost") else "open"
 
 
 def outcome_at(base, stall_at, now):

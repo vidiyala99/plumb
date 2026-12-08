@@ -1,0 +1,80 @@
+/* Accounts (/traces): the headline, the pipeline split bar, the view toggle and the account rows.
+   Tokens and motion from the Overview (briefs/accounts-reference.motion.json). */
+.ac-top { align-items: center; margin-bottom: 18px; }
+.ac-top h1 { margin: 0; }
+
+/* Accounts | Leads | Deals: one segmented control, the current view filled. */
+.ac-views { display: inline-flex; padding: 3px; gap: 2px; background: var(--band); border-radius: 10px; }
+.ac-views a { font: 600 15px/20px var(--font); padding: 7px 14px; border-radius: 8px; color: var(--ink2); text-decoration: none;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), transform 120ms var(--ease); }
+.ac-views a:hover { color: var(--ink); }
+.ac-views a:active { transform: scale(0.97); }
+.ac-views a[aria-current="page"] { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 2px rgba(27, 52, 46, 0.12); }
+.ac-views a:focus-visible { outline: 2px solid var(--late); outline-offset: 1px; }
+
+/* The headline: one sentence, the figures in the number face. */
+.ac-head { margin-bottom: 22px; }
+.ac-lede { font: 700 26px/1.25 var(--font); letter-spacing: -0.01em; margin: 0; max-width: 34ch; text-wrap: balance; }
+.ac-lede b { font-weight: 800; }
+.ac-lede .late, .ac-lost { color: var(--late); }
+.ac-head .sub { margin: 8px 0 0; max-width: 72ch; text-wrap: pretty; }
+.ac-start { font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-color: var(--late); text-underline-offset: 3px; }
+
+/* Pipeline split: one bar, 2px surface gaps, rounded ends, labels underneath. */
+.ac-split { margin: 18px 0 0; max-width: 760px; }
+.ac-bar { display: flex; gap: 2px; height: 14px; }
+.ac-bar i { min-width: 6px; flex-basis: 0; background: var(--ink2); transition: transform 200ms var(--ease); transform-origin: left; }
+.ac-bar i:first-child { border-radius: 4px 0 0 4px; }
+.ac-bar i:last-child { border-radius: 0 4px 4px 0; }
+.ac-bar i:only-child { border-radius: 4px; }
+.ac-bar .won, .ac-split figcaption .won i { background: var(--met); }
+.ac-bar .lost, .ac-split figcaption .lost i { background: var(--late); }
+.ac-split figcaption { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 10px; font: 400 15px/20px var(--font); }
+.ac-split figcaption > span { display: inline-flex; align-items: center; gap: 6px; }
+.ac-split figcaption i { width: 10px; height: 10px; border-radius: 2px; background: var(--ink2); }
+.ac-split figcaption b { font-weight: 800; }
+
+.ac-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; }
+
+/* Rows */
+.ac-list td { vertical-align: top; padding-top: 12px; padding-bottom: 12px; }
+.ac-list td.lead a { font: var(--t-label); }
+.ac-usd { display: grid; gap: 2px; }
+.ac-usd b, .ac-amt { font: var(--t-money); }
+.ac-usd small { color: var(--ink3); font-size: 14px; }
+.ac-usd small.won, .ac-won { color: var(--met); font-weight: 600; }
+.ac-usd small.lost { color: var(--late); font-weight: 600; }
+.ac-inc { display: inline-block; max-width: 28ch; font: 600 14px/20px var(--font); color: #9d2a16; background: var(--sel); padding: 3px 8px;
+  border-radius: 4px; text-decoration: none; transition: background-color 160ms var(--ease), transform 120ms var(--ease); }
+.ac-inc:hover { background: #fbd9d0; }
+.ac-inc:active { transform: scale(0.97); }
+.ac-inc:focus-visible { outline: 2px solid var(--late); outline-offset: 1px; }
+
+/* People, nested: a native disclosure under the account name. */
+.ac-people { margin-top: 6px; }
+.ac-people summary { cursor: pointer; font: 500 14px/20px var(--font); color: var(--ink2); width: max-content; }
+.ac-people summary:hover { color: var(--ink); }
+.ac-people ul { list-style: none; margin: 6px 0 0; padding: 0 0 0 12px; border-left: 1px solid var(--hair); display: grid; gap: 6px; }
+.ac-people li { display: grid; font-size: 15px; }
+.ac-list td.lead .ac-people a { font: 600 15px/20px var(--font); }
+.ac-people .note { font-size: 14px; }
+.ac-people[open] ul { animation: ac-in 180ms var(--ease); }
+@keyframes ac-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .ac-people[open] ul { animation: none; } .ac-views a, .ac-inc { transition: none; } }
+
+@media (max-width: 600px) {
+  .ac-lede { font-size: 22px; }
+  .ac-top { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .ac-list td.lead { padding-top: 4px; }
+  .ac-list td { padding-top: 2px; padding-bottom: 2px; }
+  .ac-usd { display: inline-grid; }
+  .ac-inc { max-width: 100%; }
+}
+
+/* Trace view header (Trace.tsx): the account's $ and open incident lead, run stats sit behind a disclosure. */
+.tr-stake { font: 500 18px/1.4 var(--font); margin: 10px 0 0; max-width: 70ch; text-wrap: pretty; }
+.tr-stake b { font-weight: 800; }
+.tr-stake .late { color: var(--late); }
+.tr-stake a { color: var(--ink); text-decoration-color: var(--late); text-underline-offset: 3px; font-weight: 600; }
+.tr-run { margin-top: 8px; }
+.tr-run summary { cursor: pointer; font: 500 14px/20px var(--font); color: var(--ink2); width: max-content; }

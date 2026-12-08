@@ -8,6 +8,9 @@ import urllib.request
 
 PAIN_WORDS = ("noise", "spend", "repeat", "self-host", "router")
 LEADER_WORDS = ("VP", "Director", "Head", "CTO", "Manager")
+# The stub drafter's recorded revisions (calibrate.py), and the one rule shape the stub judge reads back from a prompt.
+STUB_DRAFTS = {"reply_classified": "A reply that asks about pricing is a buying signal: its class is interested, even when it asks a question."}
+BUYING = r"asks about (\w+) is a buying signal"
 
 
 def _post(url, headers, body):
@@ -22,10 +25,11 @@ class Anthropic:
     def __init__(self, model, key_env="ANTHROPIC_API_KEY"):
         self.model, self.key_env = model, key_env
 
-    def complete(self, prompt, task=None):
+    def complete(self, prompt, task=None, temperature=None):
         out = _post("https://api.anthropic.com/v1/messages",
                     {"x-api-key": os.environ[self.key_env], "anthropic-version": "2023-06-01"},
-                    {"model": self.model, "max_tokens": 1024, "messages": [{"role": "user", "content": prompt}]})
+                    {"model": self.model, "max_tokens": 1024, "messages": [{"role": "user", "content": prompt}],
+                     **({} if temperature is None else {"temperature": temperature})})
         return "".join(b.get("text", "") for b in out["content"])
 
 
@@ -38,9 +42,10 @@ class OpenAICompatible:
         if base_url.startswith("https://api.openai.com"):
             self.name = "openai"
 
-    def complete(self, prompt, task=None):
+    def complete(self, prompt, task=None, temperature=None):
         out = _post(f"{self.base_url}/chat/completions", {"authorization": f"Bearer {os.environ[self.key_env]}"},
-                    {"model": self.model, "messages": [{"role": "user", "content": prompt}]})
+                    {"model": self.model, "messages": [{"role": "user", "content": prompt}],
+                     **({} if temperature is None else {"temperature": temperature})})
         return out["choices"][0]["message"]["content"]
 
 
@@ -54,9 +59,10 @@ def from_config(cfg, key_env=None):
 class Stub:
     name, model = "stub", "stub-rules-v1"
 
-    def complete(self, prompt, task=None):
+    def complete(self, prompt, task=None, temperature=None):
         name, inputs = task
-        out = getattr(self, name.replace("-", "_"))(inputs)
+        fn = getattr(self, name.replace("-", "_"))
+        out = fn(inputs, prompt) if fn.__code__.co_argcount == 2 else fn(inputs)  # a judge that reads its instructions
         return out if isinstance(out, str) else json.dumps(out)
 
     @staticmethod
@@ -80,6 +86,21 @@ class Stub:
         ok = pitched == ("team-level" if leader else "workflow")
         return {"passed": ok, "rationale": f'Title "{i["title"]}" calls for a {"team-level" if leader else "workflow"} pitch; '
                                            f"the draft makes a {pitched} pitch."}
+
+    @staticmethod
+    def reply_classified(i, prompt=""):
+        # reads one kind of rule a calibrated prompt can add: "A reply that asks about <word> is a buying signal"
+        buying = next((w for w in re.findall(BUYING, prompt) if w in i["reply"].lower()), None)
+        asks = "?" in i["reply"]
+        want = "question" if asks and not buying else "interested"
+        why = f"asks about {buying}, a buying signal" if buying else "asks a question" if asks else "asks nothing"
+        return {"passed": i["label"] == want, "rationale": f"The reply {why}, so it reads as {want}; triage said {i['label']}."}
+
+    @staticmethod
+    def calibrate_draft(i):
+        """The drafter's recorded answer: the instructions plus the rule a model drew from her labels (STUB_DRAFTS)."""
+        add = STUB_DRAFTS.get(i["name"])
+        return i["instructions"] + " " + add if add and i["examples"] and add not in i["instructions"] else i["instructions"]
 
     @staticmethod
     def followup_draft(i):

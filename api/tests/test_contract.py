@@ -9,6 +9,8 @@ folder under api/.runs/ with three workspaces:
   other   isolation, poisoned rows, unattributed events, concurrency, a future-stamped client row
   cap     sample rate 0, a daily cap, a BYOK judge on a mock provider
   byo     her own evaluators (context docs, datasets, draft, preview, approve, versions) and the MCP server
+  agent   the agent bridge: her own agent maps any CRM to draft rows (ingest_schema) and writes them (ingest_rows)
+  cal     the sample as it stood before the calibration loop ran: the Worker's loop (cron, stub judge) vs the Python one
   hub     her HubSpot through a local mock of HubSpot's API (OAuth install, backfill, signed webhooks, token refresh)
   hubs    the sample's HubSpot records through the same mock: the Worker's rows equal the Python connector's
 Every response is validated against openapi.yaml; Z_Coverage checks every operation was exercised.
@@ -47,7 +49,7 @@ sys.path.insert(0, str(API_DIR / "scripts"))
 from common.canon import content_hash, parse, sha  # noqa: E402
 from common.jsonschema_lite import validate as schema_validate  # noqa: E402
 from shape_b.validate import event_id, validate as shape_b_validate  # noqa: E402
-from workspace import evaluators, generate, monitors, outcomes, readout, traces  # noqa: E402
+from workspace import calibrate, evaluators, generate, monitors, outcomes, readout, traces  # noqa: E402
 from workspace.connectors import hubspot as hubspot_conn  # noqa: E402
 from workspace.providers import Stub  # noqa: E402
 import export_registry  # noqa: E402
@@ -59,10 +61,10 @@ KEYS = ["sk-test-STUBKEY0123456789abcd", "sk-live-MOCKKEY9876543210wxyz", "sk-an
 CLOCK = "2026-12-07T09:30:00Z"  # the server's fixed clock = the sample's now (the Python engine's NOW)
 NOW = parse(CLOCK)
 ORIGIN = "http://localhost:5173"
-TOKENS = {ws: "tok-" + secrets.token_urlsafe(24) for ws in ("sample", "live", "other", "cap", "byo", "hub", "hubs", "hubt", "ref")}
+TOKENS = {ws: "tok-" + secrets.token_urlsafe(24) for ws in ("sample", "live", "other", "cap", "byo", "hub", "hubs", "hubt", "ref", "agent", "cal")}
 TRACE_KEYS = {"sample": traces.TRACE_KEY.decode(), "live": "live-" + secrets.token_hex(16), "other": "other-" + secrets.token_hex(16), "cap": "cap-" + secrets.token_hex(16),
               "byo": "byo-" + secrets.token_hex(16), "hub": "hub-" + secrets.token_hex(16), "hubs": "hubs-" + secrets.token_hex(16), "hubt": "hubt-" + secrets.token_hex(16),
-              "ref": "ref-" + secrets.token_hex(16)}
+              "ref": "ref-" + secrets.token_hex(16), "agent": "agent-" + secrets.token_hex(16), "cal": "cal-" + secrets.token_hex(16)}
 
 # ---- the spec, with shape B's own schema inlined for the log endpoints
 SPEC = yaml.safe_load((API_DIR / "openapi.yaml").read_text(encoding="utf-8"))
@@ -261,7 +263,7 @@ WRITE_TOKEN = "pat-" + secrets.token_hex(16)  # a private app token that can wri
 def _hs_portals():
     fx = {k: json.loads((HS_FIX / f"{k}.json").read_text(encoding="utf-8"))["results"] for k in ("owners", "contacts", "deals", "emails", "meetings", "calls")}
     raw = generate.OUT / "raw" / "hubspot"
-    sample = {k: json.loads((raw / f"{k}.json").read_text(encoding="utf-8"))["results"] for k in ("owners", "contacts", "deals")}
+    sample = {k: json.loads((raw / f"{k}.json").read_text(encoding="utf-8"))["results"] for k in ("owners", "contacts", "deals", "companies")}
     live = {k: json.loads((HS_LIVE / f"{k}.json").read_text(encoding="utf-8"))["results"] for k in ("owners", "contacts", "deals", "emails", "meetings", "calls")}
     return {HUB: fx, HUBS: sample, HUBT: live}
 
@@ -283,10 +285,18 @@ class HubSpotMock(BaseHTTPRequestHandler):
         at, rt = f"at-{portal}-{secrets.token_hex(12)}", f"rt-{portal}-{secrets.token_hex(12)}"
         HubSpotMock.tokens[at], HubSpotMock.refresh[rt] = portal, portal
         return {"token_type": "bearer", "access_token": at, "refresh_token": rt, "expires_in": 1800, "hub_id": int(portal),
-                "scopes": ["oauth", "crm.objects.contacts.read", "crm.objects.deals.read", "crm.objects.owners.read", "sales-email-read"]}
+                "scopes": ["oauth", "crm.objects.contacts.read", "crm.objects.deals.read", "crm.objects.owners.read", "sales-email-read"]
+                + (["crm.objects.companies.read"] if "companies" in HubSpotMock.portals[portal] else [])}
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("content-length") or 0)).decode()
+        if self.path == "/crm/v3/objects/companies/batch/read":  # a read, though it is a POST
+            HubSpotMock.seen.append(("POST", self.path, None))
+            portal = HubSpotMock.tokens.get((self.headers.get("authorization") or "")[len("Bearer "):])
+            if not portal or "companies" not in HubSpotMock.portals[portal]:
+                return self._send(401 if not portal else 403, {"status": "error", "message": "no companies scope"})
+            want = {x["id"] for x in json.loads(body)["inputs"]}
+            return self._send(200, {"status": "COMPLETE", "results": [c for c in HubSpotMock.portals[portal]["companies"] if c["id"] in want]})
         if self.path == "/oauth/v2/private-apps/get/access-token-info":  # a read, though it is a POST
             HubSpotMock.seen.append(("POST", self.path, None))
             k = json.loads(body or "{}").get("tokenKey")
@@ -317,7 +327,7 @@ class HubSpotMock(BaseHTTPRequestHandler):
             return self._send(200, {"portalId": int(portal), "accountType": "DEVELOPER_TEST", "timeZone": "US/Eastern"})
         if u.path == "/crm/v3/owners":
             return self._send(200, {"results": data["owners"]})
-        m = re.match(r"^/crm/v3/objects/(contacts|deals|emails|meetings|calls)(?:/([^/]+))?$", u.path)
+        m = re.match(r"^/crm/v3/objects/(contacts|deals|emails|meetings|calls|companies)(?:/([^/]+))?$", u.path)
         if not m:
             return self._send(404, {"message": "not found"})
         objs = data.get(m[1], [])
@@ -342,7 +352,7 @@ def hs_expected(portal, stamp):
     hubspot_conn.seen_at = lambda at, lag: stamp
     try:
         return hubspot_conn.map_records(d["owners"], d["contacts"], d["deals"],
-                                        [(k[:-1], r) for k in ("emails", "meetings", "calls") for r in d.get(k, [])])
+                                        [(k[:-1], r) for k in ("emails", "meetings", "calls") for r in d.get(k, [])], d.get("companies", ()))
     finally:
         hubspot_conn.seen_at = old
 
@@ -394,7 +404,8 @@ def _free_port():
 
 
 def start(extra=None):
-    env = {"WORKSPACES": "sample,live,other,cap,byo,hub,hubs,hubt,ref", "PUBLIC_WORKSPACES": "live", **S.get("hub_env", {}), "CLOCK": CLOCK, "DEV_INSECURE_HOSTS": "127.0.0.1", "ALLOWED_ORIGINS": ORIGIN,
+    (API_DIR.parent / "portal" / "web" / "dist").mkdir(parents=True, exist_ok=True)  # wrangler.jsonc's assets dir: a fresh clone has no build yet
+    env = {"WORKSPACES": "sample,live,other,cap,byo,hub,hubs,hubt,ref,agent,cal", "PUBLIC_WORKSPACES": "live", "SAMPLE_WORKSPACES": "sample,live", **S.get("hub_env", {}), "CLOCK": CLOCK, "DEV_INSECURE_HOSTS": "127.0.0.1", "ALLOWED_ORIGINS": ORIGIN,
            "JUDGE_KEY_CAP": KEYS[3], "JUDGE_KEY_BYO": KEYS[4], "JUDGE_KEY_REF": KEYS[5], **{f"TOKEN_{w.upper()}": t for w, t in TOKENS.items()},
            **{f"TRACE_KEY_{w.upper()}": k for w, k in TRACE_KEYS.items()}, **(extra or {})}
     S["envfile"].write_text("".join(f"{k}={v}\n" for k, v in env.items()), encoding="utf-8")
@@ -632,9 +643,10 @@ class B_Reads(unittest.TestCase):
         for lit in ("%", "_", "\\"):  # LIKE wildcards match themselves
             check("q=" + urllib.request.quote(lit), lambda t, lit=lit: lit in " ".join(
                 filter(None, [t["name"], t["person"], t["company"], t["account"]])).lower())
-        self.assertGreater(len(check("project=reinvent-2026&rating=Hot&evaluator_failing=followup_24h&outcome=stalled_first_email",
-                                     lambda t: t["project"] == "reinvent-2026" and t["rating"] == "Hot"
-                                     and "followup_24h" in t["failing_evaluators"] and t["outcome"] == "stalled_first_email")), 0)
+        t0 = next(t for t in every if t["failing_evaluators"] and t["rating"])
+        self.assertGreater(len(check(f"project={t0['project']}&rating={t0['rating']}&evaluator_failing={t0['failing_evaluators'][0]}&outcome={t0['outcome']}",
+                                     lambda t: (t["project"], t["rating"], t["outcome"]) == (t0["project"], t0["rating"], t0["outcome"])
+                                     and t0["failing_evaluators"][0] in t["failing_evaluators"])), 0)
         costs = [t["cost_usd"] for t in all_pages("/traces?sort=-cost_usd")]
         self.assertEqual(costs, sorted(costs, reverse=True))
         starts = [t["start"] for t in all_pages("/traces?sort=start")]
@@ -748,13 +760,14 @@ class B_Reads(unittest.TestCase):
         self.assertEqual(sum(p["n"] for s in got["series"] for p in s["points"]), len(ws["alerts"]))
         got = get("/timeseries?metric=evaluator_pass_rate&group_by=evaluator_version")
         self.assertEqual(got["days"], [x for x in got["days"]])
+        step = {sp["id"]: sp["start"][:10] for sp in ws["spans"]}  # a grade counts on the day of the step it graded
         for s in got["series"]:
             fb = [f for f in ws["feedback"] if f["evaluator"] == s["labels"]["evaluator"] and f["version"] == s["labels"]["version"]]
             for p in s["points"]:
-                mine = [f for f in fb if f["at"][:10] == p["day"]]
+                mine = [f for f in fb if step[f["span_id"]] == p["day"]]
                 self.assertEqual((p["n"], p["k"]), (len(mine), sum(f["passed"] for f in mine)))
                 self.assertEqual(p["value"], round(p["k"] / p["n"], 3) if p["n"] else None)
-        self.assertEqual(got["days"][0], days(f["at"][:10] for f in ws["feedback"])[0])
+        self.assertEqual(got["days"][0], days(step[f["span_id"]] for f in ws["feedback"])[0])
         got = get("/timeseries?metric=traces_started&group_by=rating&project=reinvent-2026")
         for s in got["series"]:
             want = Counter(t["start"][:10] for t in ws["traces"] if t["project"] == "reinvent-2026" and t["rating"] == s["labels"]["rating"])
@@ -780,7 +793,7 @@ class B_Reads(unittest.TestCase):
         self.assertTrue(any(n["feedback"] for n in nodes) and any(n["alerts"] for n in nodes))
         llm = next(n for n in nodes if n["run_type"] == "llm")
         s = get("/spans/" + llm["id"])
-        self.assertEqual((s["id"], s["inputs"]["agent"] in ("research-agent", "ai-sdr")), (llm["id"], True))
+        self.assertEqual((s["id"], s["inputs"]["agent"] in ("research-agent", "ai-sdr", "account-scorer", "reply-triage")), (llm["id"], True))
         self.assertEqual(call("GET", "/traces/tr_0000000000000000")[0], 404)
         self.assertEqual(call("GET", "/spans/ev_nope")[0], 404)
 
@@ -792,16 +805,16 @@ class B_Reads(unittest.TestCase):
             failing = all_pages(f"/evaluators/{e['name']}/results?passed=false")
             self.assertEqual(len(failing), e["runs"] - e["passed"])
             self.assertTrue(all(not f["passed"] and f["evaluator"] == e["name"] for f in failing))
-        every = all_pages("/evaluators/followup_24h/results")
-        self.assertEqual(len(all_pages("/evaluators/followup_24h/results?project=kubecon-2026&labelled=false")),
+        every = all_pages("/evaluators/persona_match/results")
+        self.assertEqual(len(all_pages("/evaluators/persona_match/results?project=kubecon-2026&labelled=false")),
                          sum(1 for f in every if f["project"] == "kubecon-2026" and f["label"] is None))
         lo, hi = "2026-12-02T00:00:00Z", "2026-12-03T12:00:00Z"
-        self.assertEqual(sorted(f["id"] for f in all_pages(f"/evaluators/followup_24h/results?after={lo}&before={hi}")),
+        self.assertEqual(sorted(f["id"] for f in all_pages(f"/evaluators/persona_match/results?after={lo}&before={hi}")),
                          sorted(f["id"] for f in every if lo <= f["at"] <= hi))
         tid = every[0]["trace_id"]
-        self.assertEqual(sorted(f["id"] for f in all_pages(f"/evaluators/followup_24h/results?trace_id={tid}")),
+        self.assertEqual(sorted(f["id"] for f in all_pages(f"/evaluators/persona_match/results?trace_id={tid}")),
                          sorted(f["id"] for f in every if f["trace_id"] == tid))
-        self.assertEqual(call("GET", f"/evaluators/followup_24h/results?after={hi}&before={lo}")[0], 400)
+        self.assertEqual(call("GET", f"/evaluators/persona_match/results?after={hi}&before={lo}")[0], 400)
         self.assertEqual(call("GET", "/evaluators/nope")[0], 404)
         self.assertEqual(call("GET", "/evaluators/nope/results")[0], 404)
 
@@ -820,27 +833,68 @@ class B_Reads(unittest.TestCase):
         self.assertEqual(call("GET", f"/alerts?after={hi}&before={lo}")[0], 400)
 
     def test_datasets_and_experiments(self):
-        ds = all_pages("/datasets")
-        ex = all_pages(f"/datasets/{ds[0]['name']}/examples")
-        self.assertEqual(len(ex), ds[0]["example_count"])
-        self.assertEqual(call("GET", "/datasets/nope/examples")[0], 404)
-        exp = all_pages("/experiments")[0]
-        self.assertEqual(get("/experiments/" + exp["id"])["summary"], exp["summary"])
-        rows = all_pages(f"/experiments/{exp['id']}/rows")
-        self.assertEqual(len(rows), exp["row_count"])
-        s = exp["summary"]
-        self.assertEqual(len(all_pages(f"/experiments/{exp['id']}/rows?flip=win")), s["wins"])
-        self.assertEqual(len(all_pages(f"/experiments/{exp['id']}/rows?flip=loss")), s["losses"])
-        self.assertEqual(len(all_pages(f"/experiments/{exp['id']}/rows?flip=any")), s["wins"] + s["losses"])
-        self.assertEqual(len(all_pages(f"/experiments/{exp['id']}/rows?flip=none")), len(rows) - s["wins"] - s["losses"])
-        self.assertEqual(sum(r["cand"]["followup_24h"] for r in rows), s["cand_pass"])
-        self.assertEqual(call("GET", "/experiments/dc_nope")[0], 404)
-        self.assertEqual(call("GET", f"/experiments/{exp['id']}/rows?flip=maybe")[0], 400)
+        # the old dataset fed a first-email speed replay (owner rejected the premise, 2026-12-07): gone
+        self.assertEqual(all_pages("/datasets"), [])
+        self.assertEqual(call("GET", "/datasets/kubecon-2026-leads/examples")[0], 404)
+        exps = all_pages("/experiments")
+        self.assertTrue(exps)
+        for x in exps:
+            self.assertEqual(get("/experiments/" + x["id"]), x)
+            rows = all_pages(f"/experiments/{x['id']}/rows")
+            self.assertEqual(len(rows), x["row_count"])
+            for arm in ("acted", "ignored", "open"):
+                mine = all_pages(f"/experiments/{x['id']}/rows?arm={arm}")
+                self.assertTrue(all(r["arm"] == arm for r in mine))
+                if arm != "open":
+                    self.assertEqual((len(mine), sum(r["meeting"] for r in mine)), (x["summary"][arm]["n"], x["summary"][arm]["meetings"]), (x["id"], arm))
+            st, inc = call("GET", "/incidents/" + urllib.parse.quote(x["incident"] or "none:none"))
+            if st == 200:  # a monitor that never fired has no incident to link
+                self.assertEqual(inc["experiment"], x["id"])
+        self.assertEqual(call("GET", "/experiments/ex_nope")[0], 404)
+        self.assertEqual(call("GET", "/experiments/ex_nope/rows")[0], 404)
+        self.assertEqual(call("GET", f"/experiments/{exps[0]['id']}/rows?arm=maybe")[0], 400)
 
     def test_unknown_path_and_method(self):
         self.assertEqual(call("GET", "/nope")[0], 404)
         self.assertEqual(call("DELETE", "/traces")[0], 405)
         self.assertEqual(call("GET", "/v1/traces", full=True)[0], 404)
+
+
+class CA_Calibration(unittest.TestCase):
+    """Loop 1 (briefs/judge-calibration-loop.md): the Worker's calibration loop decides what the Python engine decides."""
+
+    @classmethod
+    def setUpClass(cls):
+        rows = [json.loads(x) for x in (generate.OUT / "log.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+        keep = lambda r: r.get("layer") != "calibration" and not (  # noqa: E731
+            r.get("layer") == "eval" and r["decided_by"]["name"] == "reply_classified" and r["decided_by"]["version"] != "1")
+        cls.pre = [r for r in rows if keep(r)]
+        path = S["persist"].parent / f"cal-{S['port']}.jsonl"
+        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in cls.pre), encoding="utf-8")
+        put_settings("cal", grading="off", judge={"provider": "stub", "model": "stub-rules-v1", "base_url": None})
+        load.load(S["base"], "cal", TOKENS["cal"], log=path)
+        path.unlink()
+        put_settings("cal", judge={"provider": "stub", "model": "stub-rules-v1", "base_url": None})
+        scheduled()
+        cls.want = calibrate.run(cls.pre, Stub(), NOW, {})
+
+    def test_a_the_worker_promotes_what_python_promotes(self):
+        got = [r for r in read_log("cal") if r["kind"] == "decision" and r["layer"] == "calibration"]
+        strip = lambda r: {k: v for k, v in r.items() if k not in ("observed_at", "content_hash")}  # noqa: E731
+        self.assertEqual([r["name"] for r in self.want], ["reply_classified"])
+        self.assertEqual([strip(r) for r in got], [strip(r) for r in self.want])
+        self.assertTrue(got[0]["promoted"])
+
+    def test_b_a_second_run_adds_nothing_and_the_new_version_goes_live(self):
+        n = len(read_log("cal"))
+        scheduled()  # notices version 2 and queues the backfill; its results fire 10 minutes after it went live
+        settle("cal")
+        log = read_log("cal")
+        self.assertEqual(sum(r["kind"] == "decision" and r["layer"] == "calibration" for r in log), 1, "the same labels never calibrate twice")
+        self.assertTrue(all(r["decided_at"] <= CLOCK for r in log[n:] if r["kind"] == "decision"))
+        e = get("/evaluators/reply_classified", "cal")
+        self.assertEqual(e["version"], "2")
+        self.assertEqual(e["calibration"], calibrate.summary(self.want[0]))
 
 
 class C_Writes(unittest.TestCase):
@@ -1006,7 +1060,7 @@ class D_Parity(unittest.TestCase):
                         "monitors": sorted({a["monitor"] for a in al if a["span_id"] in shown[t["id"]]}),
                         "failing_evaluators": sorted({f["evaluator"] for f in fb if f["span_id"] in shown[t["id"]] and not f["passed"]})}
                        for t in self.ws["rollups"]), key=lambda t: t["id"])
-        self.assertEqual(Counter(t["kind"] for t in api), Counter({"account": 194, "deal": 24}))
+        self.assertEqual(Counter(t["kind"] for t in api), Counter(t["kind"] for t in self.ws["rollups"]))
         self.assertIsNone(approx(api, want))
         self.assertTrue(any(t["alert_count"] for t in api), "rollups carry the alerts of the events they show")
         got = []
@@ -1025,12 +1079,11 @@ class D_Parity(unittest.TestCase):
         self.assertEqual([f["id"] for f in one["feedback"]], sp["feedback"])
 
     def test_experiment_dataset_playground_queue(self):
-        exp, want = all_pages("/experiments")[0], self.ws["experiments"][0]
-        self.assertIsNone(approx(exp["summary"], want["summary"]))
-        self.assertIsNone(approx(all_pages(f"/experiments/{exp['id']}/rows"), want["rows"]))
-        self.assertIsNone(approx(exp["flips"], want["flips"]))
-        ds = self.ws["datasets"][0]
-        self.assertIsNone(approx(all_pages(f"/datasets/{ds['name']}/examples"), ds["examples"]))
+        want = self.ws["experiments"]
+        self.assertIsNone(approx(all_pages("/experiments"), [{k: v for k, v in x.items() if k != "rows"} for x in want]))
+        for x in want:
+            self.assertIsNone(approx(all_pages(f"/experiments/{x['id']}/rows"), x["rows"]), x["id"])
+        self.assertEqual(all_pages("/datasets"), self.ws["datasets"])
         drop = ("status", "error", "latency_ms")
         api_pg = sorted(({k: v for k, v in r.items() if k not in drop} for r in all_pages("/playground/runs")), key=lambda r: r["id"])
         self.assertIsNone(approx(api_pg, sorted(self.ws["playground"], key=lambda r: r["id"])))
@@ -1052,6 +1105,11 @@ class E_AuthAndWorkspaces(unittest.TestCase):
         self.assertEqual(call("POST", "/ingest", {"rows": []}, ws="live", token="")[0], 401, "but never writes")
         self.assertEqual(call("GET", "/meta", ws="live", token="tok-wrong")[0], 401, "a sent token is still checked")
         self.assertEqual(call("GET", "/meta", token="")[0], 401, "a workspace not listed stays private")
+
+    def test_only_the_sample_carries_the_samples_limits(self):
+        self.assertEqual((get("/meta")["is_sample"], get("/meta")["limits"][0][:11]), (True, "Sample data"))
+        m = get("/meta", "agent")
+        self.assertEqual((m["is_sample"], m["limits"], m["sample_now"]), (False, [], None), "her own workspace is not the demo")
 
     def test_workspaces_do_not_see_each_other(self):
         sample = {t["id"] for t in all_pages("/traces")}
@@ -1274,7 +1332,9 @@ class ZA_HubSpot(unittest.TestCase):
         self.assertEqual((st["connected"], st["backfill"]), (False, None))
         self.assertEqual(call("POST", "/connectors/hubspot/install", {"return_to": "https://evil.example/x"}, ws="hub")[0], 400)
         self.assertEqual(call("POST", "/connectors/hubspot/install", {"other": 1}, ws="hub")[0], 400)
-        self.assertEqual(call("POST", "/connectors/hubspot/backfill", ws="hub")[0], 409, "no backfill before an install")
+        st, out = call("POST", "/connectors/hubspot/backfill", ws="hub")
+        self.assertEqual(st, 409, "no backfill before an install")
+        self.assertIn("/connectors/hubspot/token", out["detail"], "a self-host has no OAuth app: point to the token path")
         st, out = call("POST", "/connectors/hubspot/install", {"return_to": ORIGIN + "/settings"}, ws="hub")
         self.assertEqual(st, 200, out)
         u = urllib.parse.urlparse(out["authorize_url"])
@@ -1308,7 +1368,7 @@ class ZA_HubSpot(unittest.TestCase):
             self.assertEqual(got[i], want[i], i)
         self.assertEqual(st["backfill"]["rows_added"], len(want))
         self.assertEqual(shape_b_validate(read_log("hub")), [])
-        writes = [x for x in HubSpotMock.seen if x[0] != "GET" and x[1] != "/oauth/v3/token"]
+        writes = [x for x in HubSpotMock.seen if x[0] != "GET" and x[1] not in ("/oauth/v3/token", "/crm/v3/objects/companies/batch/read")]
         self.assertEqual(writes, [], "the connector only reads")
         # every lead with a HubSpot contact is a trace; the call notes and the canceled meeting are spans on them
         quarry = next(t for t in all_pages("/traces?q=quarry", ws="hub") if t["person"] == "lena@quarry.example")
@@ -1370,7 +1430,6 @@ class ZA_HubSpot(unittest.TestCase):
             stop()
             start()
         self.assertEqual([r["passed"] for r in res], [True], "the Worker did not grade the new span")
-        self.assertIn("followup_24h", {f["evaluator"] for s in spans for f in s["feedback"]}, "her first email was not graded")
         self.assertIsNotNone(get("/connectors/hubspot", "hub")["last_webhook_at"])
         print(f"\n  hub: webhook -> span on her trace in {took:.1f} s (local queue); graded by the first cron 10 min later", file=sys.stderr)
 
@@ -1464,6 +1523,108 @@ class ZA_HubSpot(unittest.TestCase):
         stored += r.stdout
         self.assertEqual([x for x in secrets_ if x in stored], [], "a HubSpot secret or token leaked")
         self.assertIn("tokens", r.stdout)
+
+
+class W_AgentBridge(unittest.TestCase):
+    """Her agent reads any CRM through its own connector and writes through MCP: ingest_schema, then ingest_rows."""
+
+    @classmethod
+    def setUpClass(cls):
+        put_settings("agent", grading="off")
+        cls.schema = tool("ingest_schema", {}, ws="agent")["structuredContent"]
+        cls.rows = [e["row"] for e in cls.schema["examples"]]
+
+    def log_rows(self):
+        return sum(get("/meta", "agent")["log_rows"].values())
+
+    def test_a_the_schema_examples_ingest_and_show_in_the_audit(self):
+        self.assertEqual(self.schema, get("/ingest/schema", "agent"), "the MCP tool is the REST answer")
+        self.assertEqual([e["name"] for e in self.schema["examples"]],
+                         ["lead created", "email sent", "email replied", "meeting booked", "stage change", "deal", "deal won",
+                          "send stats (aggregate)", "signal"])
+        r = tool("ingest_rows", {"rows": self.rows}, ws="agent")
+        self.assertFalse(r["isError"], r)
+        self.assertEqual((r["structuredContent"]["added"], r["structuredContent"]["duplicates"]), (9, 0))
+        lead = next(t for t in all_pages("/traces", ws="agent") if t["person"] == "jane@acme.io")
+        self.assertEqual([x["stage"] for x in lead["stages"]], ["entered", "email", "reply", "meeting", "deal"], lead)
+        ids = {r["id"] for r in read_log("agent") if r["event_name"] not in ("send_stats", "signal")}  # those feed /channels, not traces
+        self.assertEqual(len(ids), 7)
+        ch = get("/channels", "agent")
+        self.assertEqual(next(c for c in ch["channels"] if c["channel"] == "outbound")["health"]["sent"], 190, "the send_stats example counts")
+        self.assertEqual([x["signal_type"] for x in ch["signals"]], ["job_change"], "the signal example counts")
+        self.assertEqual({n["id"] for n in get("/traces/" + lead["id"], "agent")["root"]["children"]} & ids, ids, "every row is a span")
+        self.assertEqual(shape_b_validate(read_log("agent")), [], "the Python validator accepts the completed rows")
+
+    def test_b_the_same_rows_again_add_nothing(self):
+        n = self.log_rows()
+        r = tool("ingest_rows", {"rows": self.rows}, ws="agent")
+        self.assertFalse(r["isError"], r)
+        self.assertEqual((r["structuredContent"]["added"], r["structuredContent"]["duplicates"]), (0, 9))
+        self.assertEqual(self.log_rows(), n)
+
+    def test_c_a_bad_row_is_rejected_with_its_reason(self):
+        n, good = self.log_rows(), {**self.rows[1], "source_ref": "attio:email:9001"}
+        bad = {**self.rows[1], "source_ref": "attio:email:9002", "fields": {"subject": "x", "text": "y"}}
+        r = tool("ingest_rows", {"rows": [good, bad, {**good, "stage": "won"}]}, ws="agent")
+        self.assertTrue(r["isError"])
+        p = json.loads(r["content"][0]["text"])
+        self.assertEqual(p["status"], 422)
+        self.assertTrue(any(e.startswith("draft: rows[2]: unexpected field stage") for e in p["errors"]), p)
+        r = tool("ingest_rows", {"rows": [good, bad]}, ws="agent")
+        p = json.loads(r["content"][0]["text"])
+        self.assertTrue(any("rows[1]" in e and "missing action" in e for e in p["errors"]), p)
+        self.assertEqual(self.log_rows(), n, "all or nothing")
+        self.assertFalse(tool("ingest_rows", {"rows": [good]}, ws="agent")["isError"], "fixed, it goes in")
+
+    def test_d_a_call_is_capped_at_the_api_batch_limit(self):
+        rows = [{**self.rows[1], "source_ref": f"attio:email:cap{i}"} for i in range(1001)]
+        r = tool("ingest_rows", {"rows": rows}, ws="agent")
+        self.assertEqual((r["isError"], json.loads(r["content"][0]["text"])["status"]), (True, 413))
+
+    def test_f_deals_from_any_crm_count_and_equal_the_python_engine(self):
+        """briefs/real-data-tryout.md bugs 1a/1b: draft deals carry amount, stage, owner team and count in pipeline and won $
+        under their contact's channel; a lead with no source is unattributed, never inbound."""
+        def row(ref, person, at, **f):
+            unit = "contact" if f["action"] == "contact_created" else "state"
+            return {"event_name": "crm", "system": "pipedrive", "source_ref": ref, "person_key": person, "unit": unit, "occurred_at": at,
+                    "fields": {"text": f["action"], "stage": None, "by": None, "campaign": None, **f}}
+        rows = [row("pd:person:1", "ann@paidco.io", "2026-11-20T10:00:00Z", action="contact_created", channel="paid"),
+                row("pd:deal:7", "ann@paidco.io", "2026-11-21T10:00:00Z", action="deal_created", deal="7", amount=5000, currency="EUR",
+                    stage="proposal", owner_team="East"),
+                row("pd:deal:7:won", "ann@paidco.io", "2026-11-28T10:00:00Z", action="stage_changed", deal="7", stage="Won"),
+                row("pd:person:2", "bo@nosource.io", "2026-11-20T10:00:00Z", action="contact_created"),
+                row("pd:deal:8", "bo@nosource.io", "2026-11-22T10:00:00Z", action="deal_created", deal="8", amount=700, stage="closedlost",
+                    lost_reason="budget")]
+        r = tool("ingest_rows", {"rows": rows}, ws="agent")
+        self.assertFalse(r["isError"], r)
+        ch = {c["channel"]: c for c in get("/channels", "agent")["channels"]}
+        o = ch["paid"]["outcome"]
+        self.assertEqual((o["leads"], o["deals"], o["won"], o["pipeline_usd"], o["won_usd"], o["currencies"]), (1, 1, 1, 5000, 5000, ["EUR"]))
+        o = ch["unattributed"]["outcome"]
+        self.assertEqual((o["leads"], o["deals"], o["lost"], o["pipeline_usd"]), (1, 1, 1, 700))
+        self.assertEqual(ch["unattributed"]["lost_reasons"], [{"reason": "budget", "n": 1, "usd": 700}])
+        self.assertEqual(next(c for c in get("/channels", "agent")["channels"] if c["channel"] == "outbound")["outcome"]["won_usd"], 12000,
+                         "the schema's own deal example is won")
+        deal = next(t for t in all_pages("/traces?kind=deal", ws="agent") if t["deal"]["id"] == "pipedrive:7")
+        self.assertEqual((deal["outcome"], deal["team"], deal["funnel"], deal["members"]), ("won", "East", "paid", ["ann@paidco.io"]))
+        _, ws = python_readout("agent")
+        self.assertIsNone(approx(get("/channels", "agent"), ws["channels"]))
+        self.assertIsNone(approx(sorted(all_pages("/traces?kind=deal", ws="agent"), key=lambda t: t["id"]),
+                                 sorted([{**t, "alert_count": 0, "monitors": [], "failing_evaluators": []}  # grading is off here
+                                         for t in ws["rollups"] if t["kind"] == "deal"], key=lambda t: t["id"])))
+        bysys = Counter(r["source"]["system"] for r in read_log("agent") if r["kind"] == "event")
+        self.assertEqual(get("/meta", "agent")["rows_by_source"], dict(bysys), "each Sources tile's own row count")
+        self.assertEqual(bysys["pipedrive"], 5)
+
+    def test_e_writes_need_the_token_and_the_public_demo_stays_read_only(self):
+        body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "ingest_rows", "arguments": {"rows": self.rows}}}
+        h = {"MCP-Protocol-Version": "2025-11-25", "accept": "application/json, text/event-stream"}
+        self.assertEqual(call("POST", "/mcp", body, headers=h, ws="agent", token="")[0], 401)
+        n = sum(get("/meta", "live")["log_rows"].values())
+        self.assertEqual(call("POST", "/mcp", body, headers=h, ws="live", token="")[0], 401, "public demo, no token")
+        self.assertEqual(call("POST", "/mcp", body, headers=h, ws="live", token=TOKENS["agent"])[0], 401, "another workspace's token")
+        self.assertEqual(sum(get("/meta", "live")["log_rows"].values()), n)
+        self.assertEqual(call("GET", "/ingest/schema", ws="live", token="")[0], 200, "reading the shape needs no token")
 
 
 class X_BringYourOwnEvals(unittest.TestCase):
@@ -1594,7 +1755,7 @@ class X_BringYourOwnEvals(unittest.TestCase):
     def test_e_invalid_specs_and_built_in_names_are_refused(self):
         n = get("/meta", "byo")["log_rows"]
         ok = {"spec": ORG_RULE, "description": "d", "by": "a"}
-        for name in ("followup_24h", "hot_no_reply_48h"):
+        for name in ("reply_answered", "hot_no_reply_48h"):
             self.assertEqual(approve({**ok, "name": name}, "k-bad-" + name)[0], 409, name)
         bad_specs = [{**ORG_RULE, "checks": [{"field": "fields.n", "op": "gt", "value": "ten"}]}, {**ORG_RULE, "checks": []},
                      {**ORG_RULE, "kind": "python"}, {**ORG_RULE, "applies_to": {"event_name": "fax", "where": []}},
@@ -1626,6 +1787,7 @@ class X_BringYourOwnEvals(unittest.TestCase):
         self.assertEqual([t["name"] for t in out["result"]["tools"]], [t["name"] for t in rpc("tools/list")[1]["result"]["tools"]])
         st, out = rpc("initialize", {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "old", "version": "0"}}, modern=False)
         self.assertEqual(out["result"]["protocolVersion"], "2025-11-25", "an unsupported legacy version gets our latest legacy one")
+        self.assertEqual(out["result"]["serverInfo"]["name"], "plumb")
         self.assertEqual(rpc("tools/list", modern=False, legacy="2024-01-01")[0], 400)
 
     def test_h_mcp_modern_tools_equal_the_rest_answers(self):
@@ -1653,7 +1815,7 @@ class X_BringYourOwnEvals(unittest.TestCase):
         args = {"name": "names_product", "spec": spec, "description": "First email names the product", "by": "talia via claude code"}
         a, b = tool("approve_evaluator", args), tool("approve_evaluator", args)
         self.assertEqual((a["structuredContent"]["created"], b["structuredContent"]["created"]), (True, False))
-        fb = all_pages("/evaluators/followup_24h/results", ws="byo")[0]
+        fb = all_pages("/evaluators/persona_match/results", ws="byo")[0]
         r = tool("label_feedback", {"feedback_id": fb["id"], "right": True, "by": "talia"})
         self.assertEqual(r["structuredContent"]["feedback"]["label"]["right"], True)
 
@@ -1718,6 +1880,60 @@ def _ref_truth():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+class U_Accounts(unittest.TestCase):
+    """GET /accounts, the Traces page's default unit: one row per account, its leads nested, filtered by the /traces params
+    (an account is kept when one of its leads matches; its nested people are the leads that match)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.log, cls.ws = python_readout()
+        cls.rows = all_pages("/accounts")
+
+    def test_a_accounts_equal_the_python_readout(self):
+        self.assertTrue(self.rows)
+        self.assertIsNone(approx(self.rows, self.ws["accounts"]))
+        usd = [a["pipeline_usd"] for a in self.rows]
+        self.assertEqual(usd, sorted(usd, reverse=True), "pipeline $ high to low by default")
+
+    def test_b_every_traces_filter_keeps_the_accounts_of_the_leads_it_keeps(self):
+        whole = {a["id"]: {k: v for k, v in a.items() if k != "people"} for a in self.rows}
+        w = get("/channels")["warnings"][0]["id"]
+        for query in ("channel=events", "channel=outbound&funnel_stage=meeting", "funnel_stage=deal", "team=AE", "vertical=unknown",
+                      "source_tool=apollo", "signal_type=intent_surge", "warning=" + w, "project=kubecon-2026&rating=Hot", "q=data"):
+            leads = {t["id"] for t in all_pages("/traces?" + query) if t["person"]}
+            got = all_pages("/accounts?" + query)
+            self.assertTrue(got, query)
+            self.assertEqual({p["id"] for a in got for p in a["people"]}, leads, query)
+            for a in got:
+                self.assertEqual({k: v for k, v in a.items() if k != "people"}, whole[a["id"]], (query, a["id"]))
+        both = {p["id"] for a in all_pages("/accounts?channel=paid&channel=events") for p in a["people"]}
+        self.assertEqual(both, {p["id"] for q in ("paid", "events") for a in all_pages("/accounts?channel=" + q) for p in a["people"]}, "values OR")
+
+    def test_c_rows_say_what_matters(self):
+        incidents = {i["id"]: i for i in get("/incidents")["items"]}
+        funnels = {c["channel"] for c in get("/channels")["channels"]}
+        for a in self.rows:
+            self.assertEqual(a["people_total"], len(a["people"]))
+            self.assertTrue(a["channels"] and set(a["channels"]) <= funnels, a["id"])
+            if a["incident"]:
+                self.assertNotEqual(incidents[a["incident"]["id"]]["status"], "resolved")
+            self.assertEqual(a["lost_reason"] is not None, a["deal_outcome"] == "lost", a["id"])
+            self.assertLessEqual(a["won_usd"], a["pipeline_usd"])
+            self.assertEqual(get("/traces/" + a["id"])["trace"]["kind"], "account", "every row opens its account trace")
+        self.assertTrue(any(a["incident"] for a in self.rows) and any(a["lost_reason"] for a in self.rows) and any(a["won_usd"] for a in self.rows))
+
+    def test_d_sort_page_and_bad_params(self):
+        last = [a["last_touch"] for a in all_pages("/accounts?sort=-last_touch")]
+        self.assertEqual(last, sorted(last, reverse=True))
+        names = [a["name"] for a in all_pages("/accounts?sort=name")]
+        self.assertEqual(names, sorted(names))
+        pg = get("/accounts?page_size=5&page=2")
+        self.assertEqual((pg["total"], [a["id"] for a in pg["items"]]), (len(self.rows), [a["id"] for a in self.rows[5:10]]))
+        for bad in ("kind=lead", "sort=pipeline", "channel=fax", "nope=1"):
+            self.assertEqual(call("GET", "/accounts?" + bad)[0], 400, bad)
+        self.assertEqual(call("GET", "/accounts", ws="sample", token="")[0], 401)
 
 
 class V_PlainWordsReference(unittest.TestCase):
@@ -1854,13 +2070,13 @@ def out_title(problem):
 
 class Y_NewEvaluatorVersion(unittest.TestCase):
     def test_a_new_version_backfills_and_keeps_the_old_results(self):
-        before = get("/evaluators/followup_24h", "live")
+        before = get("/evaluators/reply_answered", "live")
         self.assertEqual([v["version"] for v in before["versions"]], ["1"])
         stop()
-        start({"EVALUATOR_VERSIONS": json.dumps({"followup_24h": "2"})})
+        start({"EVALUATOR_VERSIONS": json.dumps({"reply_answered": "2"})})
         scheduled()  # notices the new version and queues every lead
         settle("live")
-        after = get("/evaluators/followup_24h", "live")
+        after = get("/evaluators/reply_answered", "live")
         self.assertEqual(after["version"], "2")
         v = {x["version"]: x for x in after["versions"]}
         self.assertEqual(v["1"], before["versions"][0], "old results kept")
@@ -1869,6 +2085,243 @@ class Y_NewEvaluatorVersion(unittest.TestCase):
         scheduled()
         settle("live")
         self.assertEqual(len(read_log("live")), n, "the backfill runs once")
+
+
+class S_Channels(unittest.TestCase):
+    """GET /channels equals the Python readout (channels.py) on the sample and on the public demo with no token, and
+    every number on it drills to a filtered Traces list (briefs/channel-funnels.md)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.log, cls.ws = python_readout()
+        cls.api = get("/channels")
+
+    def test_sample_channels_equal_the_python_readout(self):
+        self.assertIsNone(approx(self.api, self.ws["channels"]))
+        self.assertEqual([c["channel"] for c in self.api["channels"]], ["email_marketing", "outbound", "events", "paid", "inbound", "unattributed"])
+        self.assertEqual({w["id"] for w in self.api["warnings"]}, {"outbound:bounce_rate", "email_marketing:open_rate", "paid:ctr", "inbound:signup_rate"},
+                         "the sample's four causes in the week from Nov 30, nothing else")
+        self.assertEqual([f["rank"] for f in self.api["fixes"]], list(range(1, len(self.api["fixes"]) + 1)))
+        usd = [f["usd_at_stake"] for f in self.api["fixes"]]
+        self.assertEqual(usd, sorted(usd, reverse=True), "fixes rank by pipeline $ at stake")
+        self.assertTrue(all(c["health"] is None or c["health"]["inbox_placement"] is None for c in self.api["channels"]), "never estimated")
+
+    def test_the_public_demo_reads_channels_with_no_token(self):
+        st, out = call("GET", "/channels", ws="live", token="")
+        self.assertEqual(st, 200)
+        _, ws = python_readout("live")
+        self.assertIsNone(approx(out, ws["channels"]))
+        self.assertEqual(call("GET", "/channels", ws="sample", token="")[0], 401, "a private workspace still needs its token")
+
+    def ids(self, query):
+        return {t["id"] for t in all_pages("/traces?" + query)}
+
+    def test_every_number_drills_to_its_traces(self):
+        leads = [t for t in self.ws["traces"] if t["person"]]
+        want = lambda pred: {t["id"] for t in self.ws["traces"] if pred(t)}  # noqa: E731
+        for c in self.api["channels"]:
+            ch = c["channel"]
+            for s in c["stages"]:
+                if s["kind"] in ("leads", "reached"):
+                    got = self.ids(f"channel={ch}&funnel_stage={s['key']}") - {t["id"] for t in self.ws["traces"] if not t["person"]}
+                    self.assertEqual(len(got), s["value"], (ch, s["key"]))
+            self.assertEqual(len(self.ids(f"kind=deal&channel={ch}")), c["outcome"]["deals"], ch)
+            for sp in c["splits"]["team"]:
+                q = urllib.parse.quote(sp["key"] or "unknown")
+                n = {t["id"] for t in leads if t["funnel"] == ch and t["team"] == sp["key"]}
+                self.assertEqual(self.ids(f"channel={ch}&team={q}") & {t["id"] for t in leads}, n, (ch, sp["key"]))
+        self.assertEqual(self.ids("vertical=unknown"), want(lambda t: t["vertical"] is None))
+        self.assertEqual(self.ids("source_tool=apollo"), want(lambda t: t["source_tool"] == "apollo"))
+        self.assertTrue(self.ids("source_tool=apollo"))
+        for sig in self.api["signals"]:
+            accts = {e["account_key"] for e in self.log if e["kind"] == "event" and e["event_name"] == "signal"
+                     and e["fields"]["signal_type"] == sig["signal_type"]}
+            self.assertEqual(self.ids("signal_type=" + sig["signal_type"]), want(lambda t: t["account"] in accts), sig["signal_type"])
+        w = self.api["warnings"][0]
+        lo, hi = w["window"]["week"]
+        got = self.ids("warning=" + w["id"])
+        self.assertTrue(got)
+        self.assertEqual(got, want(lambda t: t["funnel"] == w["channel"] and lo <= t["start"][:10] < hi))
+        self.assertEqual(call("GET", "/traces?warning=nope:bounce_rate")[0], 400)
+        for t in all_pages("/traces?channel=outbound&funnel_stage=meeting"):
+            self.assertEqual(get("/traces/" + t["id"])["trace"]["id"], t["id"], "every lead row resolves to its trace")
+
+    def test_deal_traces_carry_team_vertical_and_lost_reason(self):
+        deals = all_pages("/traces?kind=deal&outcome=lost")
+        self.assertTrue(deals)
+        self.assertTrue(all(d["deal"]["lost_reason"] for d in deals), "every lost sample deal has a reason")
+        self.assertTrue(all(d["deal"]["lost_reason"] is None for d in all_pages("/traces?kind=deal&outcome=open")))
+        self.assertEqual({d["team"] for d in all_pages("/traces?kind=deal")} - {None}, {"AE", "SDR East", "SDR West"})
+
+
+    def test_every_leak_has_its_cost_and_an_action_that_drills(self):
+        loose = {t["id"] for t in self.ws["traces"] if not t["person"]}
+        for c in self.api["channels"]:
+            lk = c["leak"]
+            self.assertEqual(lk is None, c["leak_note"] is not None, c["channel"])
+            if lk is None:
+                continue  # the sample's unattributed channel has no leads: a note says so, never a silent blank
+            k = lk["cost"]
+            self.assertTrue(lk["actions"] and lk["actions"][0]["kind"] == "drill", c["channel"])
+            if lk["status"] == "ranked":
+                self.assertAlmostEqual(k["pipeline_usd"], k["conversions"] * k["meetings_per_conversion"] * k["usd_per_meeting"], delta=0.011)
+            self.assertAlmostEqual(k["meetings"], k["conversions"] * k["meetings_per_conversion"], delta=0.006)
+            drill = lk["actions"][0]
+            got = self.ids("kind=lead&" + urllib.parse.urlencode(drill["params"])) - loose
+            self.assertEqual(len(got), drill["n"], (c["channel"], drill))
+        self.assertEqual(next(s for c in self.api["channels"] for s in c["stages"] if s["key"] == "opened")["reliability"], "inflated (Apple MPP)")
+        self.assertTrue(all(s["reliability"] is None for c in self.api["channels"] for s in c["stages"] if s["key"] != "opened"))
+
+    def test_a_drop_below_the_noise_says_why_it_is_not_a_warning(self):
+        watch = [(c["channel"], w) for c in self.api["channels"] for w in c["watch"]]
+        self.assertTrue(watch, "the sample has drops past 25% that are not significant yet")
+        warned = {w["id"] for w in self.api["warnings"]}
+        for ch, w in watch:
+            sg = w["significance"]
+            self.assertFalse(sg["significant"])
+            self.assertNotIn(f"{ch}:{w['metric']}", warned)
+            self.assertGreaterEqual(abs(w["change_pct"]), 25)
+            self.assertGreater(sg["needed"], sg["n"], "needs more volume before it can fire")
+        self.assertTrue(all(w["significance"]["significant"] for w in self.api["warnings"]))
+
+    def test_every_dollar_figure_is_its_returned_inputs_multiplied(self):
+        for w in self.api["warnings"]:
+            self.assertAlmostEqual(w["usd_at_stake"], w["units_lost"] * w["usd_per_unit"], delta=0.011, msg=w["id"])
+        for f in self.api["fixes"]:
+            self.assertAlmostEqual(f["usd_at_stake"], f["units"] * f["usd_per_unit"], delta=0.011, msg=f["id"])
+        for g in self.api["signals"]:
+            lb = g["lift_basis"]
+            if g["status"] == "ranked":
+                self.assertAlmostEqual(g["usd_at_stake"], lb["pipeline_conversions"] * lb["usd_per_conversion"], delta=0.011, msg=g["signal_type"])
+            self.assertAlmostEqual(lb["pipeline_conversions"], lb["ignored"] * lb["lift"], delta=0.011, msg=g["signal_type"])
+            self.assertAlmostEqual(lb["lift"], max(0, lb["rate_acted"] - lb["rate_ignored"]), delta=0.0002, msg=g["signal_type"])
+            self.assertEqual(g["small_sample"], lb["acted"] < 5 or lb["ignored"] < 5)
+            self.assertAlmostEqual(g["usd_per_100"], 100 * g["pipeline_usd"] / g["fired"], delta=0.011, msg=g["signal_type"])
+        self.assertFalse({"signal:" + g["signal_type"] for g in self.api["signals"] if g["small_sample"]} & {f["id"] for f in self.api["fixes"]},
+                         "a small-sample signal never ranks as a fix")
+        for i in get("/incidents")["items"]:
+            self.assertAlmostEqual(i["usd_at_stake"], i["units"] * i["usd_per_unit"], delta=0.011, msg=i["id"])
+
+
+    def test_no_speed_to_first_email_premise_anywhere_in_the_api(self):
+        # owner 2026-12-07: "sending emails early almost makes no diff": no grader, column, experiment or fix built on it
+        _, ws = python_readout()
+        for fixes in (self.api["fixes"], ws["channels"]["fixes"]):
+            self.assertFalse([f for f in fixes if f["kind"] not in ("warning", "signal") or f["id"].startswith("speed:")
+                              or "first email" in f["title"].lower() or "first touch" in f["title"].lower()], fixes)
+        self.assertNotIn("followup_24h", {e["name"] for e in all_pages("/evaluators")})
+        self.assertEqual(call("GET", "/evaluators/followup_24h")[0], 404)
+        self.assertEqual(call("GET", "/traces?evaluator_failing=followup_24h")[0], 400)
+        bodies = [get(p) for p in ("/channels", "/incidents", "/meta")] + [all_pages(p) for p in ("/projects",
+            "/evaluators", "/experiments", "/datasets", "/accounts", "/traces", "/traces?kind=account", "/traces?kind=deal",
+            "/evaluators/persona_match/results", "/monitors", "/alerts")]
+        text = json.dumps(bodies).lower()
+        for bad in ("followup_24h", "first_touch_h", "hours to first email", "within 24 h of the scan", "speed:"):
+            self.assertNotIn(bad, text)
+        self.assertNotIn("followup_24h", json.dumps(get("/meta", "live")).lower() + json.dumps(all_pages("/evaluators", ws="live")))
+
+    def test_a_signal_ranks_only_past_the_noise(self):
+        """Same gate as a warning: >= 3 acted-on cold accounts converted and |z| >= 3; else watching, with n and n needed."""
+        for g in self.api["signals"]:
+            lb, sg = g["lift_basis"], g["significance"]
+            ok = lb["acted_converted"] >= 3 and sg["significant"] and lb["rate_acted"] > lb["rate_ignored"]
+            self.assertEqual((g["status"], g["usd_at_stake"] is None), ("ranked" if ok else "watching", not ok), g["signal_type"])
+            self.assertEqual(sg["n"], lb["acted"])
+            if not ok and sg["needed"] is not None:
+                self.assertGreater(sg["needed"], 0)
+        job = next(g for g in self.api["signals"] if g["signal_type"] == "job_change")
+        self.assertEqual((job["status"], job["usd_at_stake"]), ("watching", None), "acting on a job change moved nothing")
+        for f in self.api["fixes"]:  # a signal fix links the experiment that tests it
+            self.assertEqual(f["experiment"], {"signal:pricing_page_visit": "ex_pricing_followup"}.get(f["id"]), f["id"])
+        ranked = {"signal:" + g["signal_type"] for g in self.api["signals"] if g["status"] == "ranked"}
+        self.assertEqual({f["id"] for f in self.api["fixes"] if f["kind"] == "signal"}, ranked)
+        self.assertEqual({i["id"] for i in get("/incidents")["items"] if i["kind"] == "signal"}, ranked)
+
+    def test_no_leak_or_warning_carries_dollars_unless_it_fell_past_the_noise(self):
+        """Coordinator 12-08: Paid clicks-to-leads ROSE (z +5.25) and showed as significant at $0; events $142k, outbound $71k
+        and email $27k carried $ at |z| < 1. A leak ranks with $ only when it fell with |z| >= 3; a rise never warns."""
+        for c in [c for c in self.api["channels"] if c["leak"]]:
+            lk, sg = c["leak"], c["leak"]["significance"]
+            ranked = sg["z"] is not None and sg["z"] <= -3 and lk["cost"]["conversions"] > 0
+            self.assertEqual(lk["status"], "ranked" if ranked else "watching", c["channel"])
+            self.assertEqual(sg["significant"], ranked, c["channel"])
+            self.assertEqual(lk["cost"]["pipeline_usd"] is None, not ranked, c["channel"])
+            if not ranked and sg["z"] is not None and sg["z"] < 0:
+                self.assertGreater(sg["needed"], sg["n"], c["channel"])
+        self.assertEqual(next(c for c in self.api["channels"] if c["channel"] == "paid")["leak"]["status"], "watching")
+        for w in self.api["warnings"]:  # bounce/spam/unsub are bad going up; every other rate is bad going down
+            self.assertTrue(w["z"] >= 3 if w["metric"] in ("bounce_rate", "spam_rate", "unsub_rate") else w["z"] <= -3, w["id"])
+            self.assertGreater(w["usd_at_stake"], 0, w["id"])
+
+    def test_no_figure_exceeds_the_pipeline_it_is_part_of(self):
+        total = sum(c["outcome"]["pipeline_usd"] for c in self.api["channels"])
+        for c in self.api["channels"]:
+            self.assertLessEqual((c["leak"] or {"cost": {}})["cost"].get("pipeline_usd") or 0, c["outcome"]["pipeline_usd"], c["channel"])
+        for w in self.api["warnings"]:
+            self.assertLessEqual(w["usd_at_stake"], next(c for c in self.api["channels"] if c["channel"] == w["channel"])["outcome"]["pipeline_usd"], w["id"])
+        for x in self.api["signals"] + self.api["fixes"] + get("/incidents")["items"]:
+            if x["usd_at_stake"] is not None:
+                self.assertLessEqual(x["usd_at_stake"], total, x.get("id") or x.get("signal_type"))
+
+
+class T_Incidents(unittest.TestCase):
+    """Incidents (briefs/incidents.md): GET /incidents and /incidents/{id} equal the Python readout (incidents.py),
+    filters work, each affected lead opens its trace, and POST .../status needs a token and moves the status."""
+    SUMMARY_DROP = ("leads", "series", "history")
+
+    def summary(self, i):
+        return {k: v for k, v in i.items() if k not in self.SUMMARY_DROP}
+
+    def test_a_incidents_equal_the_python_readout(self):
+        _, ws = python_readout()
+        api = get("/incidents")["items"]
+        self.assertIsNone(approx(api, [self.summary(i) for i in ws["incidents"]]))
+        self.assertTrue(6 <= len(api) <= 10, len(api))
+        self.assertEqual([i["id"] for i in api if i["status"] == "regressed"], ["outbound:bounce_rate"])
+        self.assertTrue({"open", "acknowledged", "resolved"} <= {i["status"] for i in api})
+        self.assertEqual({i["kind"] for i in api}, {"warning", "monitor", "signal"}, "pricing visits pass the gate (synth.PLAYS)")
+        self.assertGreater(len({i["owner_team"] for i in api} - {None}), 1, "mixed owners")
+        self.assertTrue(all(i["actions"] for i in api))
+        for i in ws["incidents"]:
+            d = get("/incidents/" + urllib.parse.quote(i["id"]))
+            self.assertIsNone(approx(d, i), i["id"])
+        d = get("/incidents/outbound:bounce_rate")
+        self.assertEqual([h["status"] for h in d["history"]], ["acknowledged", "resolved"])
+        self.assertGreater(d["last_seen"], d["history"][-1]["at"], "seen again after it was resolved")
+        for lead in d["leads"]:
+            self.assertEqual(get("/traces/" + lead["id"])["trace"]["id"], lead["id"], "every affected lead opens its trace")
+        self.assertEqual(call("GET", "/incidents/nope:nothing")[0], 404)
+
+    def test_b_filters(self):
+        api = get("/incidents")["items"]
+        for q, pred in (("channel=outbound", lambda i: i["channel"] == "outbound"), ("channel=unknown", lambda i: i["channel"] is None),
+                        ("source_tool=apollo", lambda i: i["source_tool"] == "apollo"), ("status=open,regressed", lambda i: i["status"] in ("open", "regressed")),
+                        ("team=" + urllib.parse.quote("SDR East"), lambda i: i["owner_team"] == "SDR East")):
+            got = [i["id"] for i in get("/incidents?" + q)["items"]]
+            self.assertEqual(got, [i["id"] for i in api if pred(i)], q)
+            self.assertTrue(got or q == "channel=unknown", q)  # unknown = signal incidents; none rank on the sample
+        self.assertEqual(call("GET", "/incidents?status=closed")[0], 400)
+
+    def test_c_the_public_demo_reads_but_cannot_write(self):
+        st, out = call("GET", "/incidents", ws="live", token="")
+        self.assertEqual(st, 200)
+        _, ws = python_readout("live")
+        self.assertIsNone(approx(out["items"], [self.summary(i) for i in ws["incidents"]]))
+        self.assertEqual(call("POST", "/incidents/outbound:bounce_rate/status", {"status": "resolved", "by": "x"}, ws="live", token="")[0], 401)
+
+    def test_d_status_moves_and_stays_equal_to_python(self):
+        path = "/incidents/paid:ctr/status"
+        self.assertEqual(call("POST", path, {"status": "regressed", "by": "kim"})[0], 400, "regressed is derived, never set")
+        self.assertEqual(call("POST", path, {"status": "resolved"})[0], 400)
+        self.assertEqual(call("POST", path, {"status": "resolved", "by": "kim", "extra": 1})[0], 400)
+        self.assertEqual(call("POST", "/incidents/nope:nothing/status", {"status": "resolved", "by": "kim"})[0], 404)
+        st, out = call("POST", path, {"status": "acknowledged", "by": "kim@lintwise.example", "note": "checking the ad group"})
+        self.assertEqual((st, out["status"]), (200, "acknowledged"))
+        st, out = call("POST", path, {"status": "resolved", "by": "kim@lintwise.example"})
+        self.assertEqual((st, out["status"], [h["status"] for h in out["history"]]), (200, "resolved", ["acknowledged", "resolved"]))
+        _, ws = python_readout()
+        self.assertIsNone(approx(get("/incidents/paid:ctr"), next(i for i in ws["incidents"] if i["id"] == "paid:ctr")))
+        self.assertEqual(get("/incidents")["items"][-1]["status"], "resolved", "resolved ones sort last")
 
 
 class Z_Coverage(unittest.TestCase):

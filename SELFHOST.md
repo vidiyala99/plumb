@@ -1,7 +1,14 @@
 # Run Plumb in your own Cloudflare account
 
 Plumb runs as one Cloudflare Worker in your account: the API, the portal, a D1 database, a queue and a 15-minute
-cron. Your CRM data and keys stay in your account. A free Cloudflare account is enough to start.
+cron. Your CRM data and keys stay in your account.
+
+**Plumb runs on Cloudflare Workers Paid ($5 a month).** If your team already has it, Plumb adds nothing to the plan
+fee: the plan includes 10 million requests and 30 million CPU milliseconds a month, and in a test deploy (2026-12-08)
+loading 1,800 CRM rows used about 3,000 CPU milliseconds in 8 requests. The free plan is not enough: it stops each
+request at 10 ms of CPU, and each batch of 250 rows used 266 to 660 ms. Sources:
+[Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and
+[Workers limits](https://developers.cloudflare.com/workers/platform/limits/#cpu-time), both read 2026-12-08.
 
 ## 1. Click the button
 
@@ -28,25 +35,27 @@ plumb > Settings > Variables and Secrets, or `npx wrangler secret put NAME`.
 When the deploy finishes, Cloudflare shows the Worker's URL, for example `https://plumb.<you>.workers.dev`. Open:
 
 ```
-https://plumb.<you>.workers.dev/audit.html#ws=main&token=<TOKEN_MAIN>
+https://plumb.<you>.workers.dev/overview#ws=main&token=<TOKEN_MAIN>
 ```
 
 The portal saves the workspace and token in this browser and removes them from the address bar. The part after `#` is
 never sent to any server. The portal calls the API on the same origin, so there is nothing else to configure.
+Without the link, the portal asks you to sign in; you can also paste the token in Settings.
 
-## 4. Connect HubSpot with a service key
+## 4. Connect HubSpot with a read-only key
 
 This is the token connect mode in `api/HUBSPOT.md` section 2b. It needs no HubSpot app.
 
-1. In HubSpot, open Development > Keys > Service keys and create a key. A private app token works too. Give it these
+1. In HubSpot, create a private app access token or a service key (Development > Keys > Service keys). Give it these
    read scopes only: `crm.objects.contacts.read`, `crm.objects.deals.read`, `crm.objects.owners.read`,
-   `sales-email-read`, and optionally `crm.objects.companies.read`. A token with any write scope is refused.
+   `sales-email-read`, and optionally `crm.objects.companies.read`. Plumb refuses a private app token that has any
+   write scope. It cannot see a service key's scopes, so with a service key, giving it read scopes only is up to you.
 2. Send the key to your Worker:
 
    ```sh
    curl -X POST https://plumb.<you>.workers.dev/v1/workspaces/main/connectors/hubspot/token \
      -H "Authorization: Bearer <TOKEN_MAIN>" -H "content-type: application/json" \
-     -d '{"token":"<SERVICE_KEY>"}'
+     -d '{"token":"<PRIVATE_APP_TOKEN_OR_SERVICE_KEY>"}'
    ```
 
 3. The backfill starts on the queue. Check its progress:
@@ -78,11 +87,18 @@ Source: [Deploy to Cloudflare buttons](https://developers.cloudflare.com/workers
   This config leaves out `database_id` and names the database `gtm-log`.
 - **Worker secrets come from `.dev.vars.example` or `.env.example`** in dotenv format. The setup form asks for each.
 - **Build and deploy commands come from `package.json`.** A `deploy` script is pre-filled; without one Cloudflare runs
-  `npx wrangler deploy`. Here `deploy` is `wrangler d1 migrations apply DB --remote && wrangler deploy`.
+  `npx wrangler deploy`. Here `deploy` is `npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy`
+  (`build` is the Vite build of the portal into `portal/web/dist`, which `assets.directory` serves).
 - **D1 migrations run in the deploy script and name the binding (`DB`), not the database name**, so they still work
   if you rename the database in setup.
 - **Binding descriptions** go in `package.json` under `cloudflare.bindings`; inline Markdown is allowed.
 - **Vars** go under `vars` in the Wrangler config.
 - **Monorepo support is incomplete,** and each Worker needs its own button.
+- **Deploying from the CLI instead of the button:** `bash scripts/deploy.sh` creates the database and the queue when
+  they are missing, then runs the migrations, sets the secrets and deploys (safe to run twice). With `npm run deploy`
+  instead, create them first or it stops at the migrations: `npx wrangler d1 create gtm-log && npx wrangler queues
+  create gtm-grade`, then `npx wrangler secret put TOKEN_MAIN` and `TRACE_KEY_MAIN`, then `npm run deploy`. If the
+  account already runs a Plumb, change `name`, `database_name` and both queue names in `wrangler.jsonc` first, or the
+  new Worker shares the old one's data.
 - **Automatic provisioning by `wrangler deploy` from the CLI** (KV, R2, D1 only, not Queues) writes the ids back to
   the config file. Deploys from the dashboard or Git do not write them back to the repo.

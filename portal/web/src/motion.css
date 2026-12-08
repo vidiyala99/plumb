@@ -1,0 +1,9 @@
+/* Press and hover feedback for every pressable, plus the reduced-motion path (briefs/react-style.md). */
+:root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+.btn, .chip, .opt, .pg-btn, .seg a { transition: transform 120ms var(--ease-out), background-color 160ms ease, color 160ms ease, border-color 160ms ease; }
+.btn:active, .chip:active, .opt:active, .pg-btn:active, .seg a:active { transform: scale(0.97); }
+.tag.demo { margin-left: 8px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .btn, .chip, .opt, .pg-btn, .seg a { transition: background-color 160ms ease, color 160ms ease; }
+  .btn:active, .chip:active, .opt:active, .pg-btn:active, .seg a:active { transform: none; }
+}

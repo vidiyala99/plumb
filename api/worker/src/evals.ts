@@ -228,7 +228,12 @@ export async function preview(o: Row, c: Ctx) {
   const ds = o.dataset ? await loadDataset(c, o.dataset) : null;
   const docs = spec.kind === "llm_judge" && s.judge!.provider !== "stub" ? await contextDocs(c.db, c.ws) : [];
   const who = { name: o.name ?? "draft", version: "draft", spec };
-  const judgeOne = (inputs: Row) => judgeCustom(c, s, who, inputs, docs).then((j) => (j && j !== "retry" ? { passed: j.passed, rationale: j.rationale, judge: j.meta } : null));
+  // a provider failure (connection drop, HTTP error) gets one retry: a preview has no next tick to try again at
+  const judgeOne = async (inputs: Row) => {
+    let j = await judgeCustom(c, s, who, inputs, docs);
+    if (j === "retry") j = await judgeCustom(c, s, who, inputs, docs);
+    return j && j !== "retry" ? { passed: j.passed, rationale: j.rationale, judge: j.meta } : null;
+  };
   const { items, pending } = await candidates(c, spec, judgeOne);
   const results: Row[] = [], done = new Map<Item, Graded>();
   let judge: Row = null, unjudged = 0;

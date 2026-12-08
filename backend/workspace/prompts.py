@@ -35,6 +35,11 @@ JUDGES = {
         "so is offering that they or their engineers can try it first. Judge the main pitch, not one clause. Fail when "
         "a leader's main pitch is personal tool use (your own workflow, editor setup, a side project), when an "
         "engineer is pitched org budgets, rollout or reporting, or when the draft pitches no one." + ANSWER),
+    "reply_classified": ("judge-reply-class", "v1",
+        "You check how an AI SDR's reply triage classified a lead's reply to our email. The classes: interested (they "
+        "want a call, a pilot, times or a price), question (they ask about the product before going further), not_now "
+        "(they decline or defer). Judge the reply's intent, not its punctuation. Pass when the label is the class the "
+        "reply belongs to; fail otherwise, and say which class it is." + ANSWER),
 }
 
 PLAYGROUND = {
@@ -48,6 +53,22 @@ PLAYGROUND = {
 }
 
 
-def judge_prompt(name, inputs):
-    pid, version, template = JUDGES[name]
-    return pid, version, template.format(inputs=json.dumps(inputs, indent=1, ensure_ascii=False))
+# The calibration loop (workspace/calibrate.py): a model drafts revised judge instructions from her labels.
+CALIBRATE = ("You maintain the instructions of an LLM judge that grades an AI SDR's work. The workspace owner labelled "
+             "some of its verdicts wrong. Revise the instructions so the judge agrees with her on cases like these, "
+             "without changing how it judges other cases. Keep every rule that still holds; add or change as little as "
+             "you can.\n\nCURRENT INSTRUCTIONS\n{instructions}\n\nWHERE SHE DISAGREED (the judge's inputs, its verdict, "
+             "and the verdict she says is right)\n{examples}\n\nAnswer only the revised instructions, as plain text.")
+
+
+def instructions(name):
+    """A built-in judge's instructions: its template without the answer format."""
+    return JUDGES[name][2].removesuffix(ANSWER)
+
+
+def judge_prompt(name, inputs, revised=None, version=None):
+    """revised: a calibrated version's instructions (calibrate.py), graded as prompt v<version>."""
+    pid, v, template = JUDGES[name]
+    if revised is not None:
+        v, template = "v" + version, revised.replace("{", "{{").replace("}", "}}") + ANSWER
+    return pid, v, template.format(inputs=json.dumps(inputs, indent=1, ensure_ascii=False))

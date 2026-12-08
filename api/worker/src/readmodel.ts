@@ -47,6 +47,32 @@ export function channelOf(evs: Row[]) {
     latest_source: p.hs_latest_source ?? null };
 }
 
+/** traces.py segment: (team, vertical) from the earliest HubSpot contact row; funnel_of: the channel funnel. */
+export function segmentOf(evs: Row[]): [string | null, string | null] {
+  const c = evs.find((e) => e.source.system === "hubspot" && e.fields.action === "contact_created")?.raw.row ?? {};
+  return [c.owner_team ?? null, c.industry ?? null];
+}
+/** traces.py funnel_of: a badge scan is an event; else the HubSpot source (any other known one is inbound); else the
+ *  `channel` an agent-bridge row names; else a product signup is inbound; else unattributed. */
+export function funnelOf(evs: Row[]): string {
+  if (evs.some((e) => e.event_name === "badge_scan")) return "events";
+  const src = channelOf(evs)?.source;
+  if (src) return (REG.funnel_of_source as Record<string, string>)[src] ?? "inbound";
+  const named = evs.find((e) => !(REG.untraced as string[]).includes(e.event_name) && FUNNEL_KEYS.includes(e.fields?.channel))?.fields.channel;
+  return named ?? (evs.some((e) => e.event_name === "product") ? "inbound" : "unattributed");
+}
+const FUNNEL_KEYS = Object.keys(REG.funnels);
+
+/** traces.py source_tool: the tool that brought the lead in. */
+export function sourceToolOf(evs: Row[]): string | null {
+  const scan = evs.find((e) => e.event_name === "badge_scan");
+  if (scan) return scan.source.system;
+  const c = evs.find((e) => e.source.system === "hubspot" && e.fields.action === "contact_created" && e.raw.row.properties?.hs_analytics_source)?.raw.row.properties;
+  if (!c) return evs.find((e) => e.event_name === "product")?.source.system ?? null; // a self-serve signup, no CRM contact
+  if (c.hs_analytics_source === "OFFLINE" && c.hs_analytics_source_data_2) return c.hs_analytics_source_data_2.split(".")[0].toLowerCase();
+  return (REG.source_tool as Record<string, string>)[c.hs_analytics_source] ?? "hubspot";
+}
+
 // ---- stages and outcomes (workspace/outcomes.py)
 export const eventKey = (e: Row) => [e.event_name, ...(e.fields?.action ? [`${e.event_name}:${e.fields.action}`] : [])];
 export const eventTime = (e: Row): string => e.occurred_at ?? e.observed_at;
@@ -103,7 +129,8 @@ export function byPerson(events: Row[]): [string, Row[]][] {
   return [...out.entries()].sort((a, b) => cmp(a[0], b[0])).map(([p, evs]) => [p, evs.sort(byTime)]);
 }
 export const looseProject = (e: Row): string => e.fields?.campaign || "unattributed";
-export const traced = (e: Row) => e.source.system !== "playground"; // playground runs are listed under the playground
+// playground runs are listed under the playground; tool counts and account signals feed the channel funnels (channels.ts)
+export const traced = (e: Row) => e.source.system !== "playground" && !(REG.untraced as string[]).includes(e.event_name);
 
 /** Python groups(): [(project, person|null, events by time)]. */
 export function groupsOf(events: Row[]): [string, string | null, Row[]][] {
@@ -170,6 +197,9 @@ export async function traceFor(key: CryptoKey, project: string, person: string |
     llm_calls: kids.filter((s) => s.run_type === "llm").length, tokens: kids.reduce((a, s) => a + s.tokens, 0),
     cost_usd: pyRound(kids.reduce((a, s) => a + s.cost_usd, 0), 6), status: st, stages, current_stage: path.at(-1)![0],
     channel: channelOf(evs), deal: null };
+  [trace.team, trace.vertical] = segmentOf(evs);
+  trace.funnel = funnelOf(evs);
+  trace.source_tool = sourceToolOf(evs);
   return { trace, spans: [root, ...kids] as Row[], base, stallAt: stallAt as string | null };
 }
 
@@ -192,64 +222,6 @@ export const alertOf = (d: Row) => ({ id: d.id, monitor: d.decided_by.name.repla
 export const playgroundOf = (e: Row) => ({ id: e.id, at: e.occurred_at, prompt_id: e.fields.prompt_id, prompt_version: e.fields.prompt_version,
   byok: e.fields.byok, ran_on: { provider: e.fields.provider, model: e.fields.model }, inputs: e.fields.inputs,
   output: e.fields.output, status: e.fields.status, error: e.fields.error, latency_ms: e.fields.latency_ms });
-
-// ---- experiment replay (workspace/experiment.py)
-const day = (t: number) => iso(t).slice(0, 10);
-
-/** people: the dataset project's leads [(person, events by time)]; acct(account) -> that account's events;
- *  graded: "person|evaluator" -> the latest eval decision id. */
-export async function replay(key: CryptoKey, people: [string, Row[]][], acct: (a: string) => Row[], graded: Map<string, string>) {
-  const scans = new Map<string, number>();
-  for (const [, evs] of people) if (anchorOf(evs)!.event_name === "badge_scan") scans.set(evs[0].account_key, (scans.get(evs[0].account_key) ?? 0) + 1);
-  const rows: Row[] = [];
-  for (const [person, evs] of people) {
-    const a = anchorOf(evs)!, sent = first(evs, isSent), t0 = ms(a.occurred_at);
-    const base = sent ? ms(sent.occurred_at) : null, routed = (scans.get(evs[0].account_key) ?? 0) >= 2;
-    const cands = [base, t0 + REG.change.within_h * HOUR].filter((x): x is number => x !== null);
-    rows.push({ trace_id: await traceId(key, REG.dataset.project, person), anchor_id: a.id, person, account: evs[0].account_key,
-      company: a.fields.company ?? null, scan_at: a.occurred_at, routed, base_at: base, base_by: sent ? sent.fields.by : null,
-      cand_at: routed ? Math.min(...cands) : base, past_decision: graded.get(`${person}|followup_24h`) ?? null,
-      ...reference(acct(evs[0].account_key), t0) });
-  }
-  // AE capacity = the most first emails the AE sent on one day in this dataset (measured, not assumed)
-  const aeDays = new Map<string, number>();
-  for (const r of rows) if (r.base_by === REG.change.route_to) aeDays.set(day(r.base_at), (aeDays.get(day(r.base_at)) ?? 0) + 1);
-  const cap = Math.max(0, ...aeDays.values());
-  const load = new Map<string, number>();
-  const order = [...rows].sort((a, b) => Number(!a.routed) - Number(!b.routed) || (a.cand_at ?? FAR) - (b.cand_at ?? FAR));
-  for (const r of order) {
-    if (r.cand_at !== null && (r.routed || r.base_by === REG.change.route_to)) {
-      const d = day(r.cand_at);
-      load.set(d, (load.get(d) ?? 0) + 1);
-      if (load.get(d)! > cap) r.cand_at += DAY; // shortcut (as in Python): overflow slips one day, no cascade
-    }
-  }
-  for (const r of rows) {
-    const t0 = ms(r.scan_at);
-    for (const arm of ["base", "cand"]) {
-      const at = r[`${arm}_at`];
-      delete r[`${arm}_at`];
-      const h = at === null ? null : pyRound((at - t0) / HOUR, 1);
-      r[arm] = { first_touch_h: h, followup_24h: h !== null && h <= 24 };
-    }
-    r.flip = !r.base.followup_24h && r.cand.followup_24h ? "win" : r.base.followup_24h && !r.cand.followup_24h ? "loss" : null;
-  }
-  const n = rows.length, count = (p: (r: Row) => boolean) => rows.filter(p).length;
-  const rate = (p: (r: Row) => boolean) => count((r) => p(r) && r.meeting_14d) / Math.max(1, count(p));
-  const fast = (r: Row) => r.base.followup_24h, slow = (r: Row) => !r.base.followup_24h;
-  const lift = rate(fast) - rate(slow);
-  const wins = count((r) => r.flip === "win"), losses = count((r) => r.flip === "loss"), meetings = count((r) => r.meeting_14d);
-  const summary = { leads: n, routed: count((r) => r.routed), ae_daily_capacity: cap,
-    base_pass: count((r) => r.base.followup_24h), cand_pass: count((r) => r.cand.followup_24h), wins, losses,
-    meetings_14d: meetings, meeting_rate_if_fast: pyRound(rate(fast), 3), meeting_rate_if_slow: pyRound(rate(slow), 3),
-    est_meetings_14d: meetings + pyRound((wins - losses) * lift), effect_pts: 0 };
-  summary.effect_pts = n ? pyRound((100 * (summary.cand_pass - summary.base_pass)) / n, 1) : 0;
-  return { rows, summary };
-}
-
-export const experimentOf = (d: Row) => ({ id: d.id, dataset: REG.dataset.name, change: REG.change, decided_at: d.decided_at,
-  metric: d.metric, predicted_effect_pts: d.predicted_effect_pts, predicted: d.predicted, flips: d.flips,
-  resolution: d.resolution, limits: REG.experiment_limits });
 
 // ---- nearest-rank quantiles (the design's quant(), b.js)
 export function quantiles(v: number[]) {
@@ -274,29 +246,62 @@ export function accountKey(evs: Row[]): string | null {
   return null;
 }
 
+/** traces.py deal_key: the deal a CRM row belongs to, or null: HubSpot's deal id; any other system's
+ *  `<system>:<fields.deal>` (a deal_created with no deal field is keyed by its own source_ref). */
+export function dealKey(e: Row): string | null {
+  if (e.event_name !== "crm") return null;
+  if (hub(e)) return e.raw.row.object === "deal" ? e.raw.row.id : null;
+  const d = e.fields.deal || (e.fields.action === "deal_created" ? e.source.source_ref : null);
+  return d ? `${e.source.system}:${d}` : null;
+}
+/** traces.py deal_props: a deal_created row's record, from HubSpot's properties or the draft's own fields. */
+export function dealProps(c: Row) {
+  if (hub(c)) {
+    const p = c.raw.row.properties;
+    return { name: p.dealname ?? null, amount: p.amount ? Number(p.amount) : null, currency: null as string | null, pipeline: p.pipeline ?? null,
+      closedate: hubTs(p.closedate), lost_reason: p.closed_lost_reason ?? null, owner_team: c.raw.row.owner_team ?? null };
+  }
+  const f = c.fields;
+  return { name: f.text ?? null, amount: f.amount != null ? Number(f.amount) : null, currency: f.currency ?? null, pipeline: null,
+    closedate: f.close_date ?? null, lost_reason: f.lost_reason ?? null, owner_team: f.owner_team ?? null };
+}
+
+/** outcomes.py deal_path: HubSpot's dealstage history (else its record's stage); another CRM's created stage, then
+ *  each stage_changed row's stage. Repeats dropped. */
 export function dealPath(own: Row[]): [string, string][] {
-  let hist: [string, string][] = own.filter((e) => e.fields.action === "stage_changed" && e.raw.row.property === "dealstage")
+  const c = own.find((e) => e.fields.action === "deal_created")!, isHub = hub(c);
+  const hist: [string, string][] = own.filter((e) => e.fields.action === "stage_changed" && (isHub ? e.raw.row.property === "dealstage" : !!e.fields.stage))
     .map((e) => [e.fields.stage, eventTime(e)]);
-  if (!hist.length) { const c = own.find((e) => e.fields.action === "deal_created")!; hist = [[c.raw.row.properties.dealstage || "unknown", eventTime(c)]]; }
+  if (!isHub && c.fields.stage) hist.unshift([c.fields.stage, eventTime(c)]);
+  if (!hist.length) hist.push([(isHub ? c.raw.row.properties.dealstage : null) || "unknown", eventTime(c)]);
   const out: [string, string][] = [];
   for (const [k, at] of [...hist].sort((a, b) => cmp(a[1], b[1]))) if (!out.length || out.at(-1)![0] !== k) out.push([k, at]);
   return out;
 }
-export const dealOutcome = (stage: string) => (stage === "closedwon" ? "won" : stage === "closedlost" ? "lost" : "open");
+/** outcomes.py deal_outcome: HubSpot's closedwon / closedlost; another CRM may say won, Closed Won, closed-lost... */
+export const dealOutcome = (stage: string) => {
+  const s = stage.toLowerCase().replace(/[^a-z]/g, "");
+  return s === "closedwon" || s === "won" ? "won" : s === "closedlost" || s === "lost" ? "lost" : "open";
+};
 
-/** One deal trace. own: the deal's own events; people: each associated contact's events; contacts: contact id ->
- *  that contact's contact_created event (email, company). */
-export async function dealTrace(key: CryptoKey, own: Row[], people: Map<string, Row[]>, contacts: Map<string, Row>, order: (id: string) => number) {
+/** One deal trace. own: the deal's own events; people: each member's events; contacts: HubSpot contact id -> that
+ *  contact's contact_created event. Members: HubSpot's associated contacts; another CRM's people on the deal's rows. */
+export async function dealTrace(key: CryptoKey, dk: string, own: Row[], people: Map<string, Row[]>, contacts: Map<string, Row>, order: (id: string) => number) {
   own = [...own].sort(byTime);
-  const r = own.find((e) => e.fields.action === "deal_created")!.raw.row, p = r.properties;
-  const ids: string[] = (r.associations?.contacts?.results ?? []).map((x: Row) => x.id);
-  const members = [...new Set(ids.map((i) => contacts.get(i)?.person_key).filter(Boolean))] as string[];
-  const evs = uniqByTime([...own, ...members.flatMap((m) => people.get(m) ?? [])]);
-  const t = await traceFor(key, projectOf(evs), null, evs, order, evs, { tid: await rollupId(key, "deal", r.id), kind: "deal" });
+  const c = own.find((e) => e.fields.action === "deal_created")!, p = dealProps(c);
+  const ids: string[] = hub(c) ? (c.raw.row.associations?.contacts?.results ?? []).map((x: Row) => x.id) : [];
+  const members = (hub(c) ? [...new Set(ids.map((i) => contacts.get(i)?.person_key).filter(Boolean))]
+    : [...new Set(own.map((e) => e.person_key).filter(Boolean))]) as string[];
+  // its people's activity, not their other deals' rows (traces.py rollups)
+  const evs = uniqByTime([...own, ...members.flatMap((m) => (people.get(m) ?? []).filter((e) => dealKey(e) === null))]);
+  const t = await traceFor(key, projectOf(evs), null, evs, order, evs, { tid: await rollupId(key, "deal", dk), kind: "deal" });
   const path = dealPath(own), stage = path.at(-1)![0], firstC = ids.length ? contacts.get(ids[0]) : undefined;
-  Object.assign(t.trace, { name: p.dealname || "(no name)", company: firstC?.raw.row.properties.company ?? null, stages: stageRows(path),
-    current_stage: stage, deal: { id: r.id, name: p.dealname ?? null, amount: p.amount ? Number(p.amount) : null, pipeline: p.pipeline ?? null,
-      stage, closedate: hubTs(p.closedate) }, members: [...members].sort() });
+  // the deal's team: the team that sourced it (its first contact's owner), else the deal owner's (traces.py rollups)
+  const fc = firstC && evs.some((e) => e.id === firstC.id) ? firstC.raw.row : null;
+  Object.assign(t.trace, { name: p.name || "(no name)", company: firstC?.raw.row.properties.company ?? null, stages: stageRows(path),
+    current_stage: stage, team: fc?.owner_team || p.owner_team || null, vertical: fc?.industry ?? null,
+    deal: { id: dk, name: p.name, amount: p.amount, currency: p.currency, pipeline: p.pipeline,
+      stage, closedate: p.closedate, lost_reason: dealOutcome(stage) === "lost" ? p.lost_reason : null }, members: [...members].sort() });
   return { ...t, base: dealOutcome(stage), stallAt: null };
 }
 

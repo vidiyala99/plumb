@@ -30,6 +30,8 @@ const amount = (a: unknown) => {
   const n = Math.trunc(Number(a));
   return a === null || a === undefined || a === "" || !Number.isFinite(n) ? "" : ` ($${n.toLocaleString("en-US")})`;
 };
+/** connectors/hubspot.py team_of: the owner's primary team, else the first; null when on none. */
+export const teamOf = (o: Rec): string | null => { const ts: Rec[] = o?.teams ?? []; return (ts.find((t) => t.primary) ?? ts[0])?.name ?? null; };
 const firstContact = (r: Rec): string | null => r.associations?.contacts?.results?.[0]?.id ?? null;
 const pick = (p: Rec, ks: string[]) => Object.fromEntries(ks.map((k) => [k, p[k] ?? null]));
 
@@ -51,18 +53,23 @@ function change(obj: string, rec: Rec, prop: string, e: Rec, p: string | null, b
 const history = (obj: string, rec: Rec, p: string | null, by: string | null, observed: string) =>
   Object.entries(rec.propertiesWithHistory ?? {}).flatMap(([prop, es]) => (es as Rec[]).map((e) => change(obj, rec, prop, e, p, by, observed)));
 
-async function contactRows(c: Rec, owners: Map<string, string>, observed: string) {
-  const p = c.properties, who_ = person(p.email), by = owners.get(p.hubspot_owner_id) ?? null;
+/** companies: company id -> record when the install may read companies; the first associated one's industry is the
+ *  lead's vertical. shortcut: read with the contact, so a later industry edit reaches only contacts read after it. */
+async function contactRows(c: Rec, owners: Map<string, Rec>, observed: string, companies: Map<string, Rec>) {
+  const p = c.properties, who_ = person(p.email), owner = owners.get(p.hubspot_owner_id), by = owner?.email ?? null;
+  const co = (c.associations?.companies?.results ?? []).map((x: Rec) => companies.get(x.id)).find(Boolean);
   const base = { object: "contact", id: c.id, createdAt: c.createdAt, properties: pick(p, CONTACT_PROPS),
-    ...(c.associations?.companies ? { associations: { companies: c.associations.companies } } : {}) };
+    ...(c.associations?.companies ? { associations: { companies: c.associations.companies } } : {}),
+    owner_team: teamOf(owner), ...(co ? { industry: co.properties?.industry ?? null } : {}) };
   return Promise.all([event("crm", { action: "contact_created", text: who(p), stage: null, by, campaign: p.lead_campaign ?? null },
     { source_ref: `hubspot:contact:${c.id}`, unit: "contact", raw_row: base, occurred: ts(c.createdAt), observed, person: who_ }),
   ...history("contact", c, who_, by, observed)]);
 }
 
-async function dealRows(d: Rec, owners: Map<string, string>, emailOf: Map<string, string | null>, observed: string) {
-  const p = d.properties, who_ = emailOf.get(firstContact(d) as string) ?? null, by = owners.get(p.hubspot_owner_id) ?? null;
-  const base = { object: "deal", id: d.id, createdAt: d.createdAt, associations: d.associations ?? {}, properties: pick(p, ["dealname", "amount", "pipeline", "dealstage", "closedate"]) };
+async function dealRows(d: Rec, owners: Map<string, Rec>, emailOf: Map<string, string | null>, observed: string) {
+  const p = d.properties, who_ = emailOf.get(firstContact(d) as string) ?? null, owner = owners.get(p.hubspot_owner_id), by = owner?.email ?? null;
+  const base = { object: "deal", id: d.id, createdAt: d.createdAt, associations: d.associations ?? {},
+    properties: pick(p, ["dealname", "amount", "pipeline", "dealstage", "closedate", "closed_lost_reason"]), owner_team: teamOf(owner) };
   return Promise.all([event("crm", { action: "deal_created", text: `${p.dealname || "(no name)"}${amount(p.amount)}`, stage: null, by, campaign: null },
     { source_ref: `hubspot:deal:${d.id}`, unit: "state", raw_row: base, occurred: ts(d.createdAt), observed, person: who_ }),
   ...history("deal", d, who_, by, observed)]);
@@ -73,8 +80,8 @@ async function dealRows(d: Rec, owners: Map<string, string>, emailOf: Map<string
 const ENTITY: Record<string, string> = { "&nbsp;": " ", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&amp;": "&" };
 export const htmlText = (h: unknown) => String(h ?? "").replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ").replace(/<[^>]*>/g, " ")
   .replace(/&(nbsp|lt|gt|quot|#39|amp);/g, (m) => ENTITY[m]).replace(/\s+/g, " ").trim();
-async function engagementRow(kind: Kind, r: Rec, owners: Map<string, string>, emailOf: Map<string, string | null>, observed: string) {
-  const p = r.properties, by = owners.get(p.hubspot_owner_id) ?? null;
+async function engagementRow(kind: Kind, r: Rec, owners: Map<string, Rec>, emailOf: Map<string, string | null>, observed: string) {
+  const p = r.properties, by = owners.get(p.hubspot_owner_id)?.email ?? null;
   // a meeting's hs_timestamp is its start (often in the future): the booking happened when the record was created
   const o = { source_ref: `hubspot:${kind}:${r.id}`, occurred: ts(kind === "meeting" ? r.createdAt : p.hs_timestamp || r.createdAt), observed,
     raw_row: { object: kind, id: r.id, createdAt: r.createdAt, associations: r.associations ?? {}, properties: p },
@@ -90,12 +97,13 @@ async function engagementRow(kind: Kind, r: Rec, owners: Map<string, string>, em
 
 /** Raw HubSpot API records -> event rows, all stamped `observed`. emailOf: contact id -> person, for contacts not in this batch. */
 export async function mapRecords(owners: Rec[], contacts: Rec[], deals: Rec[], engagements: [Kind, Rec][], observed: string,
-  knownEmails: Map<string, string | null> = new Map()): Promise<Obj[]> {
-  const own = new Map<string, string>(owners.map((o) => [o.id, o.email]));
+  knownEmails: Map<string, string | null> = new Map(), companies: Rec[] = []): Promise<Obj[]> {
+  const own = new Map<string, Rec>(owners.map((o) => [o.id, o]));
+  const cos = new Map<string, Rec>(companies.map((x) => [x.id, x]));
   const emailOf = new Map(knownEmails);
   for (const c of contacts) emailOf.set(c.id, person(c.properties.email));
   const out: Obj[] = [];
-  for (const c of contacts) out.push(...(await contactRows(c, own, observed)));
+  for (const c of contacts) out.push(...(await contactRows(c, own, observed, cos)));
   for (const d of deals) out.push(...(await dealRows(d, own, emailOf, observed)));
   for (const [k, r] of engagements) { const x = await engagementRow(k, r, own, emailOf, observed); if (x) out.push(x); }
   return out;
@@ -104,7 +112,7 @@ export async function mapRecords(owners: Rec[], contacts: Rec[], deals: Rec[], e
 // ---- configuration and the API client
 const OBJ: Record<ObjType, { props: string[]; history: string[]; kind?: Kind; scope: string }> = {
   contacts: { props: [...CONTACT_PROPS, "hubspot_owner_id", "lifecyclestage"], history: ["lifecyclestage", "hs_lead_status"], scope: "crm.objects.contacts.read" },
-  deals: { props: ["dealname", "amount", "pipeline", "dealstage", "closedate", "hubspot_owner_id"], history: ["dealstage"], scope: "crm.objects.deals.read" },
+  deals: { props: ["dealname", "amount", "pipeline", "dealstage", "closedate", "closed_lost_reason", "hubspot_owner_id"], history: ["dealstage"], scope: "crm.objects.deals.read" },
   emails: { props: ["hs_timestamp", "hs_email_direction", "hs_email_subject", "hs_email_text", "hs_email_html", "hs_email_headers", "hubspot_owner_id"], history: [], kind: "email", scope: "sales-email-read" },
   meetings: { props: ["hs_timestamp", "hs_meeting_title", "hs_meeting_start_time", "hs_meeting_outcome", "hubspot_owner_id"], history: [], kind: "meeting", scope: "crm.objects.contacts.read" },
   calls: { props: ["hs_timestamp", "hs_call_title", "hs_call_body", "hs_call_duration", "hs_call_direction", "hubspot_owner_id"], history: [], kind: "call", scope: "crm.objects.contacts.read" },
@@ -199,10 +207,11 @@ async function client(c: Ctx, inst: Install) {
     await c.db.prepare("UPDATE hubspot_installs SET tokens = ?, expires_at = ? WHERE ws = ?").bind(await seal(cfg.secret, tok), expires, c.ws).run();
   };
   const companies = (JSON.parse(inst.scopes) as string[]).includes("crm.objects.companies.read");
-  return Object.assign(async function get(path: string): Promise<{ status: number; body: Rec }> {
+  return Object.assign(async function get(path: string, post?: Rec): Promise<{ status: number; body: Rec }> {
     if (!token && Date.parse(expires) - Date.parse(c.now()) < 300e3) await refresh();
     for (let tries = 0; ; tries++) {
-      const r = await fetch(cfg.api + path, { headers: { authorization: `Bearer ${tok.access}` } });
+      const r = await fetch(cfg.api + path, post ? { method: "POST", headers: { authorization: `Bearer ${tok.access}`, "content-type": "application/json" },
+        body: JSON.stringify(post) } : { headers: { authorization: `Bearer ${tok.access}` } });
       if (r.status === 401 && tries === 0) { await refresh(); continue; }
       if (r.status === 429 || r.status >= 500) throw new Error(`hubspot ${r.status} on ${path.split("?")[0]}`); // the queue retries the step
       return { status: r.status, body: await r.json().catch(() => null) };
@@ -246,12 +255,20 @@ async function ingestRecords(c: Ctx, get: Get, recs: Partial<Record<ObjType, Rec
     if (one.status === 200) contacts.push(one.body);
   }
   const ownerList = await owners(get);
+  // the contacts' companies (industry = vertical), when the install may read companies: one batch read (a POST that
+  // only reads) per 100, so a page of contacts costs one subrequest, not one each
+  const companies: Rec[] = [];
+  const coIds = [...new Set(contacts.flatMap((x) => (x.associations?.companies?.results ?? []).slice(0, 1).map((r: Rec) => String(r.id))))];
+  if (get.companies) for (let i = 0; i < coIds.length; i += 100) {
+    const r = await get("/crm/v3/objects/companies/batch/read", { properties: ["name", "domain", "industry"], inputs: coIds.slice(i, i + 100).map((id) => ({ id })) });
+    if (r.status === 200) companies.push(...(r.body.results ?? []));
+  }
   const eng = PHASES.filter((o) => OBJ[o].kind).flatMap((o) => (recs[o] ?? []).map((r) => [OBJ[o].kind!, r] as [Kind, Rec]));
   let added = 0;
   try {
     const res = await append(c, async (last) => {
       const now = c.now(), stamp = last && last > now ? last : now; // never before the newest stored row
-      const rows = await mapRecords(ownerList, contacts, recs.deals ?? [], eng, stamp, known);
+      const rows = await mapRecords(ownerList, contacts, recs.deals ?? [], eng, stamp, known, companies);
       const refs = [...new Set(rows.map((r) => (r.source as Obj).source_ref as string))];
       const stored = new Set<string>();
       for (let i = 0; i < refs.length; i += 80) {
@@ -433,7 +450,7 @@ export async function connectToken(c: Ctx, token: string) {
 
 export async function restartBackfill(c: Ctx) {
   const i = await load(c);
-  if (!i || i.status !== "active") throw new Problem(409, "Not connected", "connect HubSpot first (POST .../connectors/hubspot/install)");
+  if (!i || i.status !== "active") throw new Problem(409, "Not connected", "connect HubSpot first: POST .../connectors/hubspot/token with a read-only private app token or service key (self-hosted), or .../install for the OAuth app");
   const b = freshBackfill(c.now());
   await saveBackfill(c, b);
   await run(c.env, c, { kind: "backfill" });

@@ -9,6 +9,7 @@ import REG from "./registry.json";
 import { finish, fmt1, iso, ms, Obj, pyDumps, ruleId, sha } from "./canon";
 import { anchorOf, byPerson, eventKey, first, isSent, projectOf } from "./readmodel";
 import { append, Ctx, DEFAULT_CAP, loadSettings, Settings } from "./store";
+import { calibrate } from "./calibrate";
 import { applies, Doc, judgePrompt, leadApplies, ruleResult, Spec, stubJudge, timeline, traceCheck } from "./dsl";
 
 type Row = any;
@@ -19,28 +20,24 @@ const version = (env: Ctx["env"], name: string) => {
 };
 
 type Intent = { layer: "eval" | "stall"; name: string; evs: Row[]; evidence: Row[]; target: Row; fire: number; rule: Row;
-  extra: (j?: Judged) => Obj | null; judge?: { name: string; inputs: Row; custom?: Custom }; version?: string };
+  extra: (j?: Judged) => Obj | null; judge?: { name: string; inputs: Row; custom?: Custom; revised?: string | null }; version?: string };
+/** Versions the calibration loop promoted (calibrate.ts; calibrate.promoted): check -> [{version, since, instructions}], oldest first. */
+export type Cal = Map<string, { version: string; since: string; instructions: string }[]>;
+export async function calibrated(db: D1Database, ws: string): Promise<Cal> {
+  const rows = (await db.prepare(`SELECT body FROM log l WHERE ws = ? AND kind = 'decision' AND layer = 'calibration'
+    AND NOT EXISTS (SELECT 1 FROM log c WHERE c.ws = l.ws AND c.kind = 'correction' AND c.ref = l.id)`).bind(ws).all<{ body: string }>()).results
+    .map((r) => JSON.parse(r.body)).filter((d) => d.promoted)
+    .sort((a, b) => (a.decided_at < b.decided_at ? -1 : a.decided_at > b.decided_at ? 1 : a.id < b.id ? -1 : 1));
+  const out: Cal = new Map();
+  for (const d of rows) (out.get(d.name) ?? out.set(d.name, []).get(d.name)!).push({ version: d.version, since: d.decided_at, instructions: d.candidate.instructions });
+  return out;
+}
 type Judged = { passed: boolean; rationale: string; meta: Row };
 
 // ---- evaluators (workspace/evaluators.py)
-function* evaluators(evs: Row[]): Generator<Intent> {
-  const ev = (name: string, evidence: Row[], target: Row, fire: number, extra: (j?: Judged) => Obj | null, judge?: Intent["judge"]): Intent =>
-    ({ layer: "eval", name, evs, evidence, target, fire, rule: REG.review_rule, extra, judge });
-  // followup_24h
-  const a = anchorOf(evs);
-  if (a?.occurred_at) {
-    const t0 = ms(a.occurred_at), deadline = t0 + 24 * HOUR;
-    const sent = first(evs, (e) => isSent(e) && e.occurred_at && ms(e.occurred_at) >= t0);
-    const what = a.event_name === "badge_scan" ? "badge scan" : "demo request";
-    if (sent && ms(sent.occurred_at) <= deadline) {
-      const h = (ms(sent.occurred_at) - t0) / HOUR;
-      yield ev("followup_24h", [a, sent], sent, ms(sent.observed_at), () => ({ target_event: sent.id, passed: true, judge: null,
-        rationale: `${what} ${a.occurred_at}; first email ${sent.occurred_at} by ${sent.fields.by}, ${fmt1(h)} h (limit 24 h).` }));
-    } else {
-      yield ev("followup_24h", [a], a, deadline, () => ({ target_event: a.id, passed: false, judge: null,
-        rationale: `${what} ${a.occurred_at}; no email by ${iso(deadline)} (limit 24 h).` }));
-    }
-  }
+export function* evaluators(evs: Row[], cal: Cal = new Map()): Generator<Intent> {
+  const ev = (name: string, evidence: Row[], target: Row, fire: number, extra: (j?: Judged) => Obj | null, judge?: Intent["judge"], version?: string): Intent =>
+    ({ layer: "eval", name, evs, evidence, target, fire, rule: REG.review_rule, extra, judge, version });
   // reply_answered
   for (const r of evs) {
     if (r.event_name !== "email" || !["replied", "received"].includes(r.fields.action) || !r.fields.text.includes("?") || !r.occurred_at) continue;
@@ -55,6 +52,12 @@ function* evaluators(evs: Row[]): Generator<Intent> {
   }
   // LLM judges
   const judged = (j?: Judged) => (j ? { passed: j.passed, rationale: j.rationale, judge: j.meta } : null);
+  // one LLM judge on one step: a result per version live for it (evaluators._judged); a calibrated one reads its own instructions
+  function* judges(name: string, evidence: Row[], step: Row, inputs: Row): Generator<Intent> {
+    const one = history(name, cal).length === 1; // one version: EVALUATOR_VERSIONS may still name it (versionOf)
+    for (const [v, fire, revised] of versions(name, step, cal))
+      yield ev(name, evidence, step, fire, (j) => j ? { target_event: step.id, ...judged(j)! } : null, { name, inputs, revised }, one ? undefined : v);
+  }
   const note = first(evs, (e) => e.event_name === "booth_note");
   for (const call of evs.filter((e) => e.event_name === "call")) {
     if (!note) break;
@@ -62,19 +65,57 @@ function* evaluators(evs: Row[]): Generator<Intent> {
     const inputs = { booth_note: note.fields.text,
       rep_lines: ex.filter((x: Row) => x.speaker === ours).map((x: Row) => ({ at_s: x.at_s, text: x.text })),
       prospect_lines: ex.filter((x: Row) => x.speaker !== ours).map((x: Row) => ({ at_s: x.at_s, text: x.text })) };
-    yield ev("demo_covered_booth_pain", [note, call], call, ms(call.observed_at), (j) => j ? { target_event: call.id, ...judged(j)! } : null,
-      { name: "demo_covered_booth_pain", inputs });
+    yield* judges("demo_covered_booth_pain", [note, call], call, inputs);
   }
   const llmSpans = (agent: string) => evs.filter((e) => e.event_name === "llm" && e.fields.agent === agent && e.fields.status === "ok");
-  for (const c of llmSpans("research-agent")) {
-    yield ev("grounded_in_inputs", [c], c, ms(c.observed_at), (j) => j ? { target_event: c.id, ...judged(j)! } : null,
-      { name: "grounded_in_inputs", inputs: { inputs: c.fields.inputs, output: c.fields.output } });
+  for (const c of llmSpans("research-agent")) yield* judges("grounded_in_inputs", [c], c, { inputs: c.fields.inputs, output: c.fields.output });
+  for (const c of llmSpans("ai-sdr")) yield* judges("persona_match", [c], c, { title: c.fields.inputs.title, draft: c.fields.output });
+  // code checks: one result per version live for the step (evaluators._versions)
+  const code = (name: string, c: Row, passed: boolean, rationale: string, v?: [string, number, string | null]) =>
+    ev(name, [c], c, v ? v[1] : ms(c.observed_at), () => ({ target_event: c.id, passed, rationale, judge: null }), undefined, v?.[0]);
+  for (const c of llmSpans("account-scorer")) {
+    const n = c.fields.inputs.engineers, got = c.fields.output[0];
+    for (const v of versions("icp_fit", c)) {
+      const want = icpGrade(n, v[0]);
+      yield code("icp_fit", c, got === want, `${n} engineers is grade ${want} under ICP v${v[0]}; the scorer said ${got}.`, v);
+    }
+  }
+  for (const c of llmSpans("reply-triage")) {
+    const i = c.fields.inputs, o = JSON.parse(c.fields.output);
+    yield* judges("reply_classified", [c], c, { reply: i.reply, label: o.class });
+    yield code("right_owner", c, o.route_to === i.account_owner, `Routed to ${o.route_to}; the account owner in HubSpot is ${i.account_owner}.`);
+    const hit = (REG.promises as string[]).filter((x) => o.draft.toLowerCase().includes(x));
+    yield code("no_false_promise", c, !hit.length, hit.length ? `The draft promises "${hit[0]}".` : "No promise from the list.");
   }
   for (const c of llmSpans("ai-sdr")) {
-    yield ev("persona_match", [c], c, ms(c.observed_at), (j) => j ? { target_event: c.id, ...judged(j)! } : null,
-      { name: "persona_match", inputs: { title: c.fields.inputs.title, draft: c.fields.output } });
+    const i = c.fields.inputs, draft = c.fields.output.toLowerCase();
+    const pains = REG.pain_words.filter((w) => (i.booth_note ?? "").toLowerCase().includes(w));
+    const tool = (REG.tools as string[]).find((t) => i.research.includes(t)) ?? null;
+    const named = [...pains.filter((w) => draft.includes(w)), ...(tool && draft.includes(tool.toLowerCase()) ? [tool] : [])];
+    const show = !!i.show && draft.includes(i.show.toLowerCase());
+    const why = named.length ? `names ${named.join(", ")}` : show ? "names the show only" : "names nothing about this lead";
+    for (const v of versions("grounded_personalization", c))
+      yield code("grounded_personalization", c, named.length > 0 || (v[0] === "1" && show),
+        `Booth pain: ${pains.join(", ") || "none"}; tool: ${tool === null ? "None" : tool}. The draft ${why}.`, v);
   }
 }
+/** evaluators.history: [version, live from, revised instructions] (VERSION_HISTORY or the registry's one version, then promotions). */
+export function history(name: string, cal: Cal = new Map()): [string, string | null, string | null][] {
+  const base = ((REG.evaluator_versions as unknown as Record<string, [string, string][]>)[name]) ?? [[REG.evaluators.find((e) => e.name === name)!.version, null]];
+  return [...base.map(([v, since]) => [v, since, null] as [string, string | null, string | null]),
+    ...(cal.get(name) ?? []).map((c) => [c.version, c.since, c.instructions] as [string, string | null, string | null])];
+}
+/** evaluators._versions: (version, fire, instructions) for each version that grades this step. */
+function versions(name: string, step: Row, cal?: Cal): [string, number, string | null][] {
+  const hist = history(name, cal);
+  const seen = ms(step.observed_at), out: [string, number, string | null][] = [];
+  hist.forEach(([v, since, ins], i) => {
+    if (i + 1 < hist.length && seen >= ms(hist[i + 1][1]!)) return;
+    out.push([v, since ? Math.max(seen, ms(since)) : seen, ins]);
+  });
+  return out;
+}
+const icpGrade = (n: number, v: string) => { const [a, b] = (REG.icp_tiers as unknown as Record<string, [number, number]>)[v]; return n >= a ? "A" : n >= b ? "B" : "C"; };
 
 // ---- her evaluators: the latest approved spec per name, from the log (layer "evaluator" decisions)
 export type Custom = { name: string; version: string; spec: Spec; requirement: string | null; description: string; by: string;
@@ -153,10 +194,10 @@ async function decisionId(env: Ctx["env"], i: Intent) {
   return "dc_" + (await sha([i.layer, name, versionOf(env, i), i.target.id])).slice(0, 20);
 }
 async function decisionRow(env: Ctx["env"], i: Intent, extra: Obj, observed: string): Promise<Obj> {
-  const at = iso(decisionAt(i)), badge = first(i.evs, (e) => e.event_name === "badge_scan");
+  const at = iso(decisionAt(i)), badge = first(i.evs, (e) => e.event_name === "badge_scan" && ms(e.observed_at) <= decisionAt(i));
   const name = i.layer === "stall" ? "monitor:" + i.name : i.name;
   const kind = i.layer === "eval" && extra.judge ? "model" : "rule";
-  const row: Obj = { v: "b1", kind: "decision", observed_at: observed, layer: i.layer, funnels: [projectOf(i.evs)], decided_at: at,
+  const row: Obj = { v: "b1", kind: "decision", observed_at: observed, layer: i.layer, funnels: [projectOf(i.evs.filter((e) => ms(e.observed_at) <= decisionAt(i)))], decided_at: at,
     decided_by: { kind, name, version: versionOf(env, i) }, evidence: i.evidence.map((e) => e.id),
     input_snapshot: { id: "snap_" + (await sha([...i.evidence.map((e) => e.id), at])).slice(0, 16), as_of: at, event_count: i.evidence.length },
     resolution: { rule_id: await ruleId(i.rule), horizon_at: null, rule: i.rule },
@@ -167,7 +208,7 @@ async function decisionRow(env: Ctx["env"], i: Intent, extra: Obj, observed: str
 // ---- judges: the stub (providers.Stub) or her provider on her key
 const WORD = "[\\p{L}\\p{N}_]";
 const TOKEN = new RegExp(`(?<!${WORD})(?:[A-Z][A-Za-z0-9-]*|\\d[\\d,]*)(?:(?<=${WORD})(?!${WORD})|(?<!${WORD})(?=${WORD}))`, "gu");
-export const STUB: Record<string, (i: Row) => { passed: boolean; rationale: string }> = {
+export const STUB: Record<string, (i: Row, prompt?: string) => { passed: boolean; rationale: string }> = {
   demo_covered_booth_pain(i) {
     const words = REG.pain_words.filter((w) => i.booth_note.toLowerCase().includes(w));
     const hit = i.rep_lines.find((l: Row) => words.some((w) => l.text.toLowerCase().includes(w)));
@@ -180,6 +221,13 @@ export const STUB: Record<string, (i: Row) => { passed: boolean; rationale: stri
     return { passed: !missing.length, rationale: missing.length ? `Not in the inputs: ${missing.join(", ")}. Output: "${i.output}"`
       : "Every name and number in the summary appears in the inputs." };
   },
+  reply_classified(i, prompt = "") {
+    // reads one kind of rule a calibrated prompt can add (providers.BUYING)
+    const buying = [...prompt.matchAll(new RegExp(REG.stub_buying, "g"))].map((m) => m[1]).find((w) => i.reply.toLowerCase().includes(w)) ?? null;
+    const asks = i.reply.includes("?"), want = asks && !buying ? "question" : "interested";
+    const why = buying ? `asks about ${buying}, a buying signal` : asks ? "asks a question" : "asks nothing";
+    return { passed: i.label === want, rationale: `The reply ${why}, so it reads as ${want}; triage said ${i.label}.` };
+  },
   persona_match(i) {
     const leader = REG.leader_words.some((w) => i.title.includes(w));
     const pitched = i.draft.includes("your org") ? "team-level" : i.draft.includes("your own workflow") ? "workflow" : "unclear";
@@ -188,16 +236,30 @@ export const STUB: Record<string, (i: Row) => { passed: boolean; rationale: stri
   },
 };
 
+/** providers.Stub.calibrate_draft: the drafter's recorded answer, the instructions plus the rule drawn from her labels. */
+export function stubDraft(i: { name: string; instructions: string; examples: Row[] }): string {
+  const add = (REG.stub_drafts as Record<string, string>)[i.name];
+  return add && i.examples.length && !i.instructions.includes(add) ? i.instructions + " " + add : i.instructions;
+}
+/** prompts.judge_prompt: a built-in judge's prompt and its version; revised = a calibrated version's instructions. */
+export function builtinPrompt(name: string, inputs: Row, revised?: string | null, version?: string) {
+  const j = (REG.judges as Record<string, { prompt_id: string; version: string; template: string }>)[name];
+  const tpl = revised != null ? revised.replace(/\{/g, "{{").replace(/\}/g, "}}") + REG.judge_answer : j.template;
+  return { prompt_id: j.prompt_id, prompt_version: revised != null ? "v" + version : j.version,
+    prompt: tpl.replace("{inputs}", () => JSON.stringify(inputs, null, 1)).replace(/\{\{/g, "{").replace(/\}\}/g, "}") };
+}
+
 /** Call her provider with her key. The key lives only in this function's arguments: never logged, never stored. */
-export async function complete(provider: string, model: string, baseUrl: string | null, key: string, prompt: string) {
+export async function complete(provider: string, model: string, baseUrl: string | null, key: string, prompt: string, temperature?: number) {
+  const t = temperature === undefined ? {} : { temperature };
   const signal = AbortSignal.timeout(60_000);
   let res: Response;
   try {
     res = provider === "anthropic"
       ? await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal, headers: { "content-type": "application/json",
-        "x-api-key": key, "anthropic-version": "2023-06-01" }, body: JSON.stringify({ model, max_tokens: 1024, messages: [{ role: "user", content: prompt }] }) })
+        "x-api-key": key, "anthropic-version": "2023-06-01" }, body: JSON.stringify({ model, max_tokens: 1024, messages: [{ role: "user", content: prompt }], ...t }) })
       : await fetch(`${baseUrl ?? "https://api.openai.com/v1"}/chat/completions`, { method: "POST", signal,
-        headers: { "content-type": "application/json", authorization: `Bearer ${key}` }, body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }] }) });
+        headers: { "content-type": "application/json", authorization: `Bearer ${key}` }, body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], ...t }) });
   } catch { return { text: null, error: "provider unreachable or timed out" }; }
   if (!res.ok) return { text: null, error: `provider returned HTTP ${res.status}` }; // no body: it is the provider's text, not ours
   try {
@@ -238,15 +300,14 @@ export async function judgeCustom(ctx: Ctx, s: Settings, c: { name: string; vers
   } catch { console.error(`judge ${c.name}: answer was not {"passed", "rationale"}`); return null; }
 }
 
-async function runJudge(ctx: Ctx, s: Settings, name: string, inputs: Row): Promise<Judged | null | "retry"> {
-  const j = (REG.judges as Record<string, { prompt_id: string; version: string; template: string }>)[name];
+async function runJudge(ctx: Ctx, s: Settings, name: string, inputs: Row, version: string, revised?: string | null): Promise<Judged | null | "retry"> {
+  const { prompt_id, prompt_version, prompt } = builtinPrompt(name, inputs, revised, version);
   const cfg = s.judge!;
   const meta = { provider: cfg.provider === "stub" ? "stub" : cfg.provider, model: cfg.provider === "stub" ? "stub-rules-v1" : cfg.model,
-    prompt_id: j.prompt_id, prompt_version: j.version };
-  if (cfg.provider === "stub") return { ...STUB[name](inputs), meta };
+    prompt_id, prompt_version };
+  if (cfg.provider === "stub") return { ...STUB[name](inputs, prompt), meta };
   const key = await judgeKey(ctx.env, ctx.ws);
   if (!key) return null;
-  const prompt = j.template.replace("{inputs}", JSON.stringify(inputs, null, 1)).replace(/\{\{/g, "{").replace(/\}\}/g, "}");
   const out = await complete(cfg.provider, cfg.model, cfg.base_url, key, prompt);
   if (out.error) { console.error(`judge ${name}: ${out.error}`); return "retry"; }
   try {
@@ -277,10 +338,10 @@ export async function gradePersons(ctx: Ctx, persons: string[], asOf: string) {
   const added = new Map<string, number>();
   const out: { at: number; tree: (observed: string) => Promise<Obj> }[] = [];
   const timers = new Map<string, number>();
-  const specs = [...(await customSpecs(db, ws)).values()];
+  const specs = [...(await customSpecs(db, ws)).values()], cal = await calibrated(db, ws);
   let docs: Doc[] | null = null; // loaded once, only if a live custom judge runs
   for (const [person, evs] of byPerson(rows)) {
-    const intents = [...evaluators(evs), ...customs(evs, specs), ...monitors(evs)];
+    const intents = [...evaluators(evs, cal), ...customs(evs, specs), ...monitors(evs)];
     const ids = await Promise.all(intents.map((x) => decisionId(env, x)));
     const stored = new Set((await db.prepare(`SELECT id FROM log WHERE ws = ? AND id IN (${ids.map(() => "?").join(",") || "''"})`)
       .bind(ws, ...ids).all<{ id: string }>()).results.map((r) => r.id));
@@ -299,7 +360,7 @@ export async function gradePersons(ctx: Ctx, persons: string[], asOf: string) {
           if (!s.judge) continue; // no judge configured: LLM judges do not run
           const c = x.judge.custom;
           if (c && s.judge.provider !== "stub" && !docs) docs = await contextDocs(db, ws);
-          const j = c ? await judgeCustom(ctx, s, c, x.judge.inputs, docs ?? []) : await runJudge(ctx, s, x.judge.name, x.judge.inputs);
+          const j = c ? await judgeCustom(ctx, s, c, x.judge.inputs, docs ?? []) : await runJudge(ctx, s, x.judge.name, x.judge.inputs, versionOf(env, x), x.judge.revised);
           // a provider failure is retried at the next tick; a missing key or a malformed answer is not (no paid call loop)
           if (j === "retry") timers.set(person, Math.min(timers.get(person) ?? Infinity, ms(now)));
           if (!j || j === "retry") continue;
@@ -359,7 +420,8 @@ export async function tick(ctx: Ctx) {
   if ((await loadSettings(db, ws)).grading !== "on") return { backfill: [], due: 0, appended: 0 };
   const seen = new Map((await db.prepare("SELECT evaluator, version FROM ws_versions WHERE ws = ?").bind(ws).all<{ evaluator: string; version: string }>())
     .results.map((r) => [r.evaluator, r.version]));
-  const want = new Map(REG.evaluators.map((e) => [e.name, version(env, e.name)]));
+  const cal = await calibrated(db, ws);
+  const want = new Map(REG.evaluators.map((e) => [e.name, cal.get(e.name)?.at(-1)?.version ?? version(env, e.name)]));
   const changed = [...want].filter(([n, v]) => seen.get(n) !== v).map(([n]) => n);
   // first tick only records built-in versions: grading at ingest already covered them
   const backfill = REG.evaluators.some((e) => seen.has(e.name)) ? changed : [];
@@ -381,6 +443,8 @@ export async function tick(ctx: Ctx) {
   for (let i = 0; i < due.length; i += 40) appended += (await gradePersons(ctx, due.slice(i, i + 40), now)).appended;
   const d = await drain(ctx);
   if (d.more && env.GRADE_QUEUE) await env.GRADE_QUEUE.send({ ws });
-  return { backfill, due: due.length, appended: appended + d.appended };
+  // a judge her labels disagree with re-tunes itself; a promoted version is backfilled from the next tick (ws_versions)
+  const calibrations = (await calibrate(ctx)).length;
+  return { backfill, due: due.length, appended: appended + d.appended + calibrations };
 }
 export { eventKey };

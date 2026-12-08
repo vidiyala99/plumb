@@ -70,20 +70,34 @@ def html_text(h):
     return re.sub(r"\s+", " ", t).strip()
 
 
+def team_of(owner):
+    """An owner's team: the one HubSpot marks primary, else the first; None when the owner is on no team."""
+    ts = (owner or {}).get("teams") or []
+    t = next((t for t in ts if t.get("primary")), ts[0] if ts else None)
+    return t.get("name") if t else None
+
+
 def _first_contact(rec):
     rs = rec.get("associations", {}).get("contacts", {}).get("results", [])
     return rs[0]["id"] if rs else None
 
 
-def contact_rows(c, owners):
+def contact_rows(c, owners, companies=None):
+    """companies: company id -> record, when the install may read companies; the first associated company's industry
+    is the lead's vertical (traces.vertical_of). shortcut: read with the contact, so a later industry edit on the
+    company reaches only contacts read after it."""
     p = c["properties"]
     person = _person(p.get("email"))
-    by = owners.get(p.get("hubspot_owner_id"))
+    owner = owners.get(p.get("hubspot_owner_id")) or {}
+    by = owner.get("email")
+    co = next((companies[x["id"]] for x in c.get("associations", {}).get("companies", {}).get("results", [])
+               if companies and x["id"] in companies), None)
     at = ts(c["createdAt"])
     base = {"object": "contact", "id": c["id"], "createdAt": c["createdAt"],
             "properties": {k: p.get(k) for k in ("email", "firstname", "lastname", "jobtitle", "company", "lead_campaign", *CHANNEL_PROPS)},
             # a free-mail lead's account is its HubSpot company (traces.account_key); read when the install may read companies
-            **({"associations": {"companies": c["associations"]["companies"]}} if c.get("associations", {}).get("companies") else {})}
+            **({"associations": {"companies": c["associations"]["companies"]}} if c.get("associations", {}).get("companies") else {}),
+            "owner_team": team_of(owner), **({"industry": co["properties"].get("industry")} if co else {})}
     out = [event("crm", {"action": "contact_created", "text": _who(p), "stage": None, "by": by, "campaign": p.get("lead_campaign")},
                  system="hubspot", source_ref=f"hubspot:contact:{c['id']}", unit="contact", raw_row=base,
                  occurred=at, observed=seen_at(at, LAG), person=person)]
@@ -93,10 +107,12 @@ def contact_rows(c, owners):
 def deal_rows(d, owners, email_of):
     p = d["properties"]
     contact = _first_contact(d)
-    person, by = email_of.get(contact), owners.get(p.get("hubspot_owner_id"))
+    owner = owners.get(p.get("hubspot_owner_id")) or {}
+    person, by = email_of.get(contact), owner.get("email")
     at = ts(d["createdAt"])
     base = {"object": "deal", "id": d["id"], "createdAt": d["createdAt"], "associations": d.get("associations", {}),
-            "properties": {k: p.get(k) for k in ("dealname", "amount", "pipeline", "dealstage", "closedate")}}
+            "properties": {k: p.get(k) for k in ("dealname", "amount", "pipeline", "dealstage", "closedate", "closed_lost_reason")},
+            "owner_team": team_of(owner)}
     out = [event("crm", {"action": "deal_created", "text": f"{p.get('dealname') or '(no name)'}{_amount(p.get('amount'))}",
                          "stage": None, "by": by, "campaign": None},
                  system="hubspot", source_ref=f"hubspot:deal:{d['id']}", unit="state", raw_row=base,
@@ -107,7 +123,7 @@ def deal_rows(d, owners, email_of):
 def engagement_rows(kind, r, owners, email_of):
     """One email, meeting or call object; None when it maps to nothing (a call with no notes)."""
     p = r["properties"]
-    person, by = email_of.get(_first_contact(r)), owners.get(p.get("hubspot_owner_id"))
+    person, by = email_of.get(_first_contact(r)), (owners.get(p.get("hubspot_owner_id")) or {}).get("email")
     # a meeting's hs_timestamp is its start (often in the future): the booking happened when the record was created
     at = ts(r["createdAt"] if kind == "meeting" else p.get("hs_timestamp") or r["createdAt"])
     raw = {"object": kind, "id": r["id"], "createdAt": r["createdAt"], "associations": r.get("associations", {}), "properties": p}
@@ -129,11 +145,13 @@ def engagement_rows(kind, r, owners, email_of):
                  unit="activity", caveats=["call notes, not a transcript"], **common)
 
 
-def map_records(owners_list, contacts, deals, engagements=()):
-    """Raw HubSpot API records -> event rows. engagements: (kind, record) pairs, kind in email / meeting / call."""
-    owners = {o["id"]: o["email"] for o in owners_list}
+def map_records(owners_list, contacts, deals, engagements=(), companies=()):
+    """Raw HubSpot API records -> event rows. engagements: (kind, record) pairs, kind in email / meeting / call.
+    companies: company records (read only when the install may read companies)."""
+    owners = {o["id"]: o for o in owners_list}
     email_of = {c["id"]: _person(c["properties"].get("email")) for c in contacts}
-    out = [r for c in contacts for r in contact_rows(c, owners)]
+    cos = {x["id"]: x for x in companies}
+    out = [r for c in contacts for r in contact_rows(c, owners, cos)]
     out += [r for d in deals for r in deal_rows(d, owners, email_of)]
     return out + [x for kind, r in engagements if (x := engagement_rows(kind, r, owners, email_of))]
 
@@ -141,7 +159,8 @@ def map_records(owners_list, contacts, deals, engagements=()):
 def rows(raw):
     d = raw / "hubspot"
     eng = [(k, r) for k in ("email", "meeting", "call") if (d / f"{k}s.json").exists() for r in load(d / f"{k}s.json")["results"]]
-    return map_records(load(d / "owners.json")["results"], load(d / "contacts.json")["results"], load(d / "deals.json")["results"], eng)
+    cos = load(d / "companies.json")["results"] if (d / "companies.json").exists() else []
+    return map_records(load(d / "owners.json")["results"], load(d / "contacts.json")["results"], load(d / "deals.json")["results"], eng, cos)
 
 
 def keys(ev):

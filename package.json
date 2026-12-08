@@ -3,19 +3,43 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
-    "check": "wrangler deploy --dry-run --outdir .runs/dry"
+    "build": "vite build portal/web",
+    "typecheck": "tsc --noEmit -p portal/web",
+    "dev": "vite portal/web",
+    "deploy": "npm run build && node scripts/provision.mjs && wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "check": "npm run build && wrangler deploy --dry-run --outdir .runs/dry"
   },
   "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
     "wrangler": "4.135.0"
   },
   "cloudflare": {
     "bindings": {
-      "DB": { "description": "The append-only log and its read models (D1). Migrations run on every deploy." },
-      "GRADE_QUEUE": { "description": "Grading nudges and HubSpot backfill jobs (Queue `gtm-grade`)." },
-      "TOKEN_MAIN": { "description": "Password for your workspace: any long random string, e.g. `openssl rand -hex 32`. You sign in with it." },
-      "TRACE_KEY_MAIN": { "description": "Another long random string. Signs trace ids and seals your HubSpot token. Do not change it later." },
-      "JUDGE_KEY_MAIN": { "description": "Optional. An Anthropic, OpenAI or OpenAI-compatible key for the background LLM judge." }
+      "DB": {
+        "description": "The append-only log and its read models (D1). Migrations run on every deploy."
+      },
+      "GRADE_QUEUE": {
+        "description": "Grading nudges and HubSpot backfill jobs (Queue `gtm-grade`)."
+      },
+      "TOKEN_MAIN": {
+        "description": "Password for your workspace: any long random string, e.g. `openssl rand -hex 32`. You sign in with it."
+      },
+      "TRACE_KEY_MAIN": {
+        "description": "Another long random string. Signs trace ids and seals your HubSpot token. Do not change it later."
+      },
+      "JUDGE_KEY_MAIN": {
+        "description": "Optional. An Anthropic, OpenAI or OpenAI-compatible key for the background LLM judge."
+      }
     }
+  },
+  "dependencies": {
+    "motion": "^12.43.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
   }
 }

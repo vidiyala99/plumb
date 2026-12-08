@@ -31,7 +31,8 @@
         "v": {"const": "b1"},
         "kind": {"const": "event"},
         "mapping_version": {"type": "string", "pattern": "^m\\d+$"},
-        "event_name": {"enum": ["badge_scan", "booth_note", "demo", "email", "page_view", "product", "support_chat", "meeting", "identity", "crm", "call", "llm"]},
+        "event_name": {"enum": ["badge_scan", "booth_note", "demo", "email", "page_view", "product", "support_chat", "meeting", "identity", "crm", "call", "llm",
+                                "send_stats", "signal", "incident_status"]},
         "account_key": {"anyOf": [{"$ref": "#/$defs/domain"}, {"type": "null"}]},
         "person_key": {"anyOf": [{"$ref": "#/$defs/email"}, {"type": "null"}]},
         "source": {
@@ -53,7 +54,7 @@
           "properties": {
             "row": {"type": ["string", "object"]},
             "row_hash": {"$ref": "#/$defs/hash"},
-            "unit": {"enum": ["scan", "note", "message", "view", "state", "chat", "meeting", "activity", "contact"]}
+            "unit": {"enum": ["scan", "note", "message", "view", "state", "chat", "meeting", "activity", "contact", "aggregate", "signal"]}
           }
         },
         "caveats": {"type": "array", "items": {"$ref": "#/$defs/text"}},
@@ -68,13 +69,34 @@
         {"if": {"properties": {"event_name": {"const": "identity"}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_identity"}}}},
         {"if": {"properties": {"event_name": {"const": "crm"}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_crm"}}}},
         {"if": {"properties": {"event_name": {"const": "call"}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_call"}}}},
-        {"if": {"properties": {"event_name": {"const": "llm"}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_llm"}}}}
+        {"if": {"properties": {"event_name": {"const": "llm"}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_llm"}}}},
+        {"if": {"properties": {"event_name": {"const": "send_stats"}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_send_stats"}}}},
+        {"if": {"properties": {"event_name": {"const": "signal"}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_signal"}}}},
+        {"if": {"properties": {"event_name": {"const": "incident_status"}}}, "then": {"properties": {"fields": {"$ref": "#/$defs/f_incident_status"}}}}
       ]
     },
     "f_badge_scan": {"type": "object", "additionalProperties": false, "required": ["person_name", "title", "company", "employees"],
       "properties": {"person_name": {"$ref": "#/$defs/text_or_null"}, "title": {"$ref": "#/$defs/text_or_null"},
                      "company": {"$ref": "#/$defs/text_or_null"}, "employees": {"type": ["integer", "null"], "minimum": 0},
                      "rating": {"$ref": "#/$defs/text_or_null"}, "campaign": {"$ref": "#/$defs/text_or_null"}}},
+    "f_send_stats": {"type": "object", "additionalProperties": false, "required": ["channel", "tool", "campaign", "day"],
+      "description": "One tool's counts for one campaign on one day (UTC): what an ESP, sequencer, ad or web-analytics API reports and the CRM never sees per lead. Inbox placement is not here: no ESP API reports it.",
+      "properties": {"channel": {"enum": ["email_marketing", "outbound", "events", "paid", "inbound"]}, "tool": {"$ref": "#/$defs/text"},
+                     "campaign": {"$ref": "#/$defs/text"}, "day": {"type": "string", "format": "date"},
+                     "sent": {"$ref": "#/$defs/count"}, "delivered": {"$ref": "#/$defs/count"}, "bounced": {"$ref": "#/$defs/count"},
+                     "opened": {"$ref": "#/$defs/count"}, "clicked": {"$ref": "#/$defs/count"}, "replied": {"$ref": "#/$defs/count"},
+                     "positive": {"$ref": "#/$defs/count"}, "spam": {"$ref": "#/$defs/count"}, "unsub": {"$ref": "#/$defs/count"},
+                     "impressions": {"$ref": "#/$defs/count"}, "visitors": {"$ref": "#/$defs/count"}, "signups": {"$ref": "#/$defs/count"},
+                     "activated": {"$ref": "#/$defs/count"}, "spend_usd": {"type": "number", "minimum": 0}}},
+    "f_signal": {"type": "object", "additionalProperties": false, "required": ["signal_type", "source_tool", "detail"],
+      "description": "An account signal (intent topic, job change, pricing-page visit, newsletter click...) from the tool that fired it.",
+      "properties": {"signal_type": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,40}$"}, "source_tool": {"$ref": "#/$defs/text"},
+                     "detail": {"$ref": "#/$defs/text_or_null"}}},
+    "f_incident_status": {"type": "object", "additionalProperties": false, "required": ["incident", "status", "by", "note"],
+      "description": "Someone set an incident's status (GET .../incidents). regressed is derived, never set.",
+      "properties": {"incident": {"type": "string", "pattern": "^[a-z_]+:[a-z0-9_]+$"}, "status": {"enum": ["open", "acknowledged", "resolved"]},
+                     "by": {"$ref": "#/$defs/text"}, "note": {"$ref": "#/$defs/text_or_null"}}},
+    "count": {"type": "integer", "minimum": 0},
     "f_text": {"type": "object", "additionalProperties": false, "required": ["text"], "properties": {"text": {"$ref": "#/$defs/text"}}},
     "f_email": {"type": "object", "additionalProperties": false, "required": ["action", "subject", "text"],
       "properties": {"action": {"enum": ["sent", "opened", "replied", "forwarded", "received"]},
@@ -86,9 +108,17 @@
       "properties": {"action": {"$ref": "#/$defs/text"}, "text": {"$ref": "#/$defs/text"},
                      "by": {"$ref": "#/$defs/text_or_null"}, "campaign": {"$ref": "#/$defs/text_or_null"}}},
     "f_crm": {"type": "object", "additionalProperties": false, "required": ["action", "text", "stage", "by", "campaign"],
-      "description": "A CRM record created or a stage property change (HubSpot propertiesWithHistory entry).",
+      "description": "A CRM record created or a stage property change (HubSpot propertiesWithHistory entry). The optional fields are how a CRM with no connector (the agent bridge) states a deal and a lead's channel; the HubSpot connector keeps them on its raw record instead.",
       "properties": {"action": {"enum": ["contact_created", "deal_created", "stage_changed"]}, "text": {"$ref": "#/$defs/text"},
-                     "stage": {"$ref": "#/$defs/text_or_null"}, "by": {"$ref": "#/$defs/text_or_null"}, "campaign": {"$ref": "#/$defs/text_or_null"}}},
+                     "stage": {"$ref": "#/$defs/text_or_null"}, "by": {"$ref": "#/$defs/text_or_null"}, "campaign": {"$ref": "#/$defs/text_or_null"},
+                     "deal": {"$ref": "#/$defs/text_or_null", "description": "The CRM's deal id, on its deal_created and stage_changed rows (default on deal_created: its source_ref)."},
+                     "amount": {"type": ["number", "null"], "minimum": 0, "description": "The deal's value (deal_created)."},
+                     "currency": {"anyOf": [{"type": "string", "pattern": "^[A-Z]{3}$"}, {"type": "null"}], "description": "ISO 4217 code of amount; null = not stated."},
+                     "close_date": {"$ref": "#/$defs/ts_or_null"},
+                     "owner_team": {"$ref": "#/$defs/text_or_null", "description": "The deal owner's team (deal_created)."},
+                     "lost_reason": {"$ref": "#/$defs/text_or_null"},
+                     "channel": {"enum": ["email_marketing", "outbound", "events", "paid", "inbound", "unattributed", null],
+                                 "description": "The channel funnel the lead came through (contact_created)."}}},
     "f_call": {"type": "object", "additionalProperties": false, "required": ["text", "duration_s", "by", "excerpts"],
       "properties": {"text": {"$ref": "#/$defs/text"}, "duration_s": {"type": "integer", "minimum": 0}, "by": {"$ref": "#/$defs/text_or_null"},
                      "excerpts": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false,
@@ -319,6 +349,39 @@
         "spec": {"$ref": "#/$defs/evaluator_spec"}, "requirement": {"$ref": "#/$defs/text_or_null"}, "description": {"$ref": "#/$defs/text"}
       }
     },
+    "decision_calibration": {
+      "type": "object", "additionalProperties": false,
+      "allOf": [{"$ref": "#/$defs/decision_base_required"}],
+      "required": ["name", "from_version", "version", "promoted", "reason", "labels", "split", "candidate", "held_out"],
+      "description": "One run of the calibration loop on an LLM judge her labels disagree with (workspace/calibrate.py). A promoted row is the judge's next version (old kept; a correction reverts it). evidence = the labelled steps.",
+      "properties": {
+        "id": {"$ref": "#/$defs/decision_id"}, "content_hash": {"$ref": "#/$defs/hash"}, "v": {"const": "b1"},
+        "kind": {"const": "decision"}, "observed_at": {"$ref": "#/$defs/ts"}, "layer": {"const": "calibration"},
+        "funnels": {"$ref": "#/$defs/funnels"}, "decided_at": {"$ref": "#/$defs/ts"}, "decided_by": {"$ref": "#/$defs/decided_by"},
+        "evidence": {"$ref": "#/$defs/evidence"}, "input_snapshot": {"$ref": "#/$defs/input_snapshot"}, "resolution": {"$ref": "#/$defs/resolution"},
+        "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]{2,40}$"}, "from_version": {"type": "string", "pattern": "^[1-9][0-9]{0,5}$"},
+        "version": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,5}$"}, {"type": "null"}]},
+        "promoted": {"type": "boolean"}, "reason": {"$ref": "#/$defs/text"},
+        "labels": {"type": "object", "additionalProperties": false, "required": ["n", "agreed"],
+                   "properties": {"n": {"type": "integer", "minimum": 0}, "agreed": {"type": "integer", "minimum": 0}}},
+        "split": {"type": "object", "additionalProperties": false, "required": ["seed", "held_out_pct", "tune", "held_out"],
+                  "properties": {"seed": {"$ref": "#/$defs/text"}, "held_out_pct": {"type": "integer", "minimum": 1, "maximum": 99},
+                                 "tune": {"$ref": "#/$defs/evidence"}, "held_out": {"$ref": "#/$defs/evidence"}}},
+        "candidate": {"type": "object", "additionalProperties": false, "required": ["hash", "instructions", "change", "model", "call"],
+                      "properties": {"hash": {"type": "string", "pattern": "^[0-9a-f]{16}$"}, "instructions": {"$ref": "#/$defs/text"},
+                                     "change": {"type": "string"}, "call": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                                     "model": {"type": "object", "additionalProperties": false, "required": ["provider", "model", "temperature"],
+                                               "properties": {"provider": {"$ref": "#/$defs/text"}, "model": {"$ref": "#/$defs/text"}, "temperature": {"const": 0}}}}},
+        "held_out": {"type": "object", "additionalProperties": false, "required": ["n", "before", "after", "steps"],
+                     "properties": {"n": {"type": "integer", "minimum": 0}, "before": {"type": "integer", "minimum": 0},
+                                    "after": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+                                    "steps": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+                                              "required": ["span_id", "expected", "before", "after", "call"],
+                                              "properties": {"span_id": {"$ref": "#/$defs/event_id"}, "expected": {"type": "boolean"},
+                                                             "before": {"type": "boolean"}, "after": {"type": "boolean"},
+                                                             "call": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}}}}
+      }
+    },
     "action_row": {
       "type": "object", "additionalProperties": false,
       "required": ["id", "content_hash", "v", "kind", "observed_at", "decision_id", "action", "by", "at", "arm", "subject", "edited_body"],
@@ -370,7 +433,7 @@
     "row": {"oneOf": [
       {"$ref": "#/$defs/event_row"}, {"$ref": "#/$defs/decision_queue"}, {"$ref": "#/$defs/decision_stall"}, {"$ref": "#/$defs/decision_leak"},
       {"$ref": "#/$defs/decision_experiment"}, {"$ref": "#/$defs/decision_change"}, {"$ref": "#/$defs/decision_eval"},
-      {"$ref": "#/$defs/decision_evaluator"},
+      {"$ref": "#/$defs/decision_evaluator"}, {"$ref": "#/$defs/decision_calibration"},
       {"$ref": "#/$defs/action_row"}, {"$ref": "#/$defs/outcome_row"}, {"$ref": "#/$defs/correction_row"}
     ]}
   },

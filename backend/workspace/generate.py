@@ -6,9 +6,10 @@ Run from backend/: python -m workspace.generate [out_dir]
   3. evaluate   code checks + LLM judges (stub provider) append `eval` decisions
   4. monitor    online rules append `stall` alerts
   5. annotate   the owner's right/wrong clicks (raw export) -> `review` outcomes
+  5b. calibrate a judge her labels disagree with re-tunes itself (calibrate.py, stub drafter); the promoted version
+               grades from then on
   6. playground two runs on the stalled lead -> raw LLM-call records -> ingested like any source
-  7. replay     the routing-rule experiment over the KubeCon dataset -> one `experiment` decision
-  8. read-out   out/log.jsonl (validated shape B) and out/workspace.json (readout.build(log))
+  7. read-out   out/log.jsonl (validated shape B) and out/workspace.json (readout.build(log))
 """
 import json
 import shutil
@@ -16,17 +17,17 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from common.canon import NOW, UTC
+from common.canon import NOW, UTC, iso
 from shape_b.validate import validate
 
-from . import annotations, evaluators, experiment, monitors, playground, readout, synth
+from . import annotations, calibrate, evaluators, monitors, playground, readout, synth
 from .connectors import assemble, ingest
 from .providers import Stub
 
 OUT = Path(__file__).parent / "out"
 CLICKS_AT = datetime(2026, 12, 5, 15, 0, tzinfo=UTC)  # she worked the annotation queue on Saturday afternoon
 PLAYGROUND_AT = NOW - timedelta(minutes=40)
-EXPERIMENT_AT = NOW - timedelta(minutes=20)
+CALIBRATED_AT = datetime(2026, 12, 6, 9, 0, tzinfo=UTC)  # the next morning's run, after her last label
 
 
 def write(path, text):
@@ -47,15 +48,19 @@ def run(out=OUT, provider=None):
     log = ingest(raw)
     log = assemble(log, evaluators.evaluate(log, provider))
     log = assemble(log, monitors.run(log))
+    # she worked the whole queue as it stood on Saturday afternoon
     queue = sorted((d for d in log if d["kind"] == "decision" and d["layer"] == "eval" and annotations.in_queue(d)
-                    and d["funnels"] == [experiment.DATASET["project"]]), key=lambda d: (d["decided_by"]["name"], d["id"]))
+                    and d["decided_at"] <= iso(CLICKS_AT)), key=lambda d: (d["decided_by"]["name"], d["id"]))
     events = {r["id"]: r for r in log if r["kind"] == "event"}
     offered = [{"id": d["id"], "passed": d["passed"], "target_ref": events[d["target_event"]]["raw"]["row"]["id"]} for d in queue]
     write(raw / "annotations" / "clicks.jsonl", jsonl(synth.annotate(offered, src.truth, CLICKS_AT)))
     log = assemble(log, annotations.rows(raw, log))
+    log = assemble(log, calibrate.run(log, provider, CALIBRATED_AT, {}))
+    # the grades as the live system makes them: a promoted version grades every step from when it went live, and the old
+    # one only steps seen before (the first pass above could not know a version that did not exist yet)
+    log = assemble([r for r in log if r.get("layer") != "eval"], evaluators.evaluate(log, provider, calibrate.promoted(log)))
     write(raw / "playground" / "runs.jsonl", jsonl(playground.run(log, PLAYGROUND_AT, provider)))
     log = ingest(raw, log)  # a full re-import: only the new playground records are added
-    log = assemble(log, [experiment.decision(log, EXPERIMENT_AT)])
     errs = validate(log)
     if errs:
         raise SystemExit("\n".join(errs[:20]))

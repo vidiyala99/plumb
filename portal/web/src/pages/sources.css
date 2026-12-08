@@ -1,0 +1,75 @@
+/* Sources (/sources): World B, measured against /overview (briefs/sources-reference.motion.json). One hero panel
+   (the coverage sentence and its strip) wins the first screen; tool tiles are white blocks lifted by the tinted shadow;
+   type comes only from the app.css roles (--t-*). */
+.src { display: grid; gap: var(--sec); font-variant-numeric: tabular-nums; }
+.src > * { min-width: 0; }
+.src .btn { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.src .btn:hover { border-color: var(--ink3); }
+.src-foot a, .src-steps a { text-underline-offset: 3px; }
+.src .btn.primary:hover { border-color: var(--late); filter: brightness(0.94); }
+.src .late { color: var(--late); }
+.src .mu { color: var(--ink3); font: var(--t-meta); margin: 0; }
+.src-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 24px; flex-wrap: wrap; }
+.src-head h1 { font: var(--t-page); letter-spacing: -0.015em; }
+
+/* the outcome: covered pipeline, the biggest gap, and one strip of channels sized by their $ */
+.src-cov { background: var(--sheet); border-radius: 16px; padding: 24px 28px 26px; box-shadow: 0 0 0 1px var(--hair), var(--lift); }
+.src-big { font: var(--t-hero); letter-spacing: -0.02em; margin: 0 0 12px; max-width: 30ch; text-wrap: balance; }
+
+/* one bar: covered pipeline in the met green, the rest a hatched gap in the leak colour */
+.src-bar { height: 18px; border-radius: 6px; overflow: hidden; background: repeating-linear-gradient(135deg, #f6d3ca 0 6px, #fbe9e4 6px 12px); }
+.src-bar i { display: block; height: 100%; background: var(--met); }
+.src-key-l { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 12px 0 0; font: var(--t-body); color: var(--ink2); }
+.src-key-l span { display: inline-flex; align-items: center; gap: 8px; }
+.src-key-l .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.src-key-l .sw.met { background: var(--met); }
+.src-key-l .sw.gap { background: repeating-linear-gradient(135deg, #e9a998 0 3px, #fbe9e4 3px 6px); }
+
+/* tool tiles */
+.src-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gut); align-items: start; }
+.src-tile { background: var(--sheet); border-radius: 14px; box-shadow: var(--lift); padding: 18px 20px; display: grid; gap: 10px; align-content: start; min-width: 0; scroll-margin-top: 24px; }
+.src-tile.off { box-shadow: none; background: transparent; outline: 1.5px dashed #a9b6ae; outline-offset: -1.5px; }
+.src-tile header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.src-tile h2 { font: var(--t-section); letter-spacing: -0.01em; margin: 0; }
+.src-st { display: inline-flex; align-items: center; gap: 8px; font: var(--t-meta); font-weight: 600; color: var(--ink2); white-space: nowrap; }
+.src-meta { margin: 0; font: var(--t-meta); color: var(--ink3); }
+.src-more { padding-top: 6px; }
+.src-more > .note { margin: 0 0 12px; }
+.src-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--met); }
+.src-dot.rows { background: var(--met); }
+.src-dot.off { background: transparent; border: 1.5px solid var(--ink3); }
+.src-on { margin: 0; font: var(--t-body); color: var(--ink); max-width: 68ch; }
+.src-go { justify-self: start; }
+
+/* bridge steps: a real sequence, numbered by the list itself */
+.src-steps { margin: 6px 0 0; padding: 0 0 0 22px; display: grid; gap: 14px; font: var(--t-body); }
+.src-steps li::marker { font-weight: 700; color: var(--ink2); }
+.src-steps .src-demo { list-style: none; margin-left: -22px; color: var(--ink2); font: var(--t-meta); padding: 10px 12px; border-radius: 8px; background: var(--well); }
+.src-cmd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; margin-top: 8px; }
+.src-cmd pre { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--ground); font: var(--t-meta); font-family: var(--mono); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; }
+.src-steps [role="status"]:empty, .src-key [role="status"]:empty { display: none; }
+.src-steps [role="status"] { margin: 6px 0 0; }
+.src-key { display: grid; gap: 10px; }
+.src-key .note, .src-key [role="status"] { margin: 0; }
+
+/* tools seen in rows that no tile owns */
+.src-other h2 { font: var(--t-section); margin: 0 0 6px; }
+.src-other > .note { margin: 0 0 12px; }
+.src-other ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 24px; }
+.src-other li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; font: var(--t-body); }
+.src-other li span { grid-column: 2; font: var(--t-meta); color: var(--ink3); }
+.src-foot { margin: 0; }
+
+@media (hover: hover) and (pointer: fine) {
+  .src-tile:not(.off) { transition: box-shadow 200ms var(--ease); }
+  .src-tile:not(.off):hover { box-shadow: var(--lift2); }
+}
+@media (max-width: 1280px) { .src-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .src-tiles { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  .src-cov { padding: 18px 16px 20px; border-radius: 14px; }
+  .src-big { font: var(--t-figure); }
+  .src-tile { padding: 16px; }
+  .src-cmd { grid-template-columns: minmax(0, 1fr); }
+  .src-cmd .btn { justify-self: start; }
+}

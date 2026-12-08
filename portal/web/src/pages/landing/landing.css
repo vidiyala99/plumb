@@ -1,0 +1,270 @@
+/* The landing at / (rollout A). World B, "Daylight canvas": slate frame, sage canvas, white blocks lifted by
+   slate-tinted shadows, mint money wells, brand red on state and the primary action. Scoped under .lv. */
+.lv {
+  --slate: #1f2a2e; --canvas: #edf1ec; --block: #ffffff; --well: #eef5f0; --red: #c3341b; --red2: #ad2d17;
+  --ink: #1b2528; --ink2: #44535a; --ink3: #465459; --on: #eef1ec; --on2: #c5ccc6; --hair: #dde3de;
+  --lift: 0 1px 0 rgba(31, 42, 46, 0.04), 0 1px 3px rgba(31, 42, 46, 0.08), 0 10px 28px -14px rgba(31, 42, 46, 0.28);
+  --lift2: 0 1px 0 rgba(31, 42, 46, 0.05), 0 4px 10px rgba(31, 42, 46, 0.1), 0 18px 36px -16px rgba(31, 42, 46, 0.36);
+  --e: cubic-bezier(0.23, 1, 0.32, 1);
+  font: 400 16px/1.5 var(--font); color: var(--ink); background: var(--canvas);
+}
+/* app.css frames every page for the app (a 232px rail as body padding, an inset rounded <main>); the landing is
+   full bleed, so undo both here rather than in the app's file. */
+body:has(.lv) { padding-left: 0; }
+.lv main { max-width: none; margin: 0; padding: 0; min-height: 0; border-radius: 0; background: none; }
+.lv .lv-col { max-width: 1200px; margin: 0 auto; padding: 0 40px; }
+.lv h1, .lv h2, .lv h3 { margin: 0; text-wrap: balance; }
+.lv p { margin: 0; text-wrap: pretty; }
+.lv ::selection { background: #f7cdbf; color: var(--ink); }
+.lv :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; border-radius: 3px; }
+.lv a { text-underline-offset: 3px; }
+.lv .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Nav: the house bar (DESIGN.md edges: 64px, 24px from the window). */
+.lv .lv-nav { display: flex; align-items: center; gap: 40px; height: 64px; padding: 0 24px; background: var(--slate); border-bottom: 1px solid #34434a; }
+.lv .brand { padding: 0; height: auto; font: 800 18px var(--font); letter-spacing: -0.01em; color: #fff; text-decoration: none; display: inline-flex; gap: 8px; align-items: center; }
+.lv .lv-nav nav { display: flex; gap: 28px; flex: 1; }
+.lv .lv-nav nav a, .lv .lv-nav .si { font: 500 15px var(--font); color: var(--nav-ink); text-decoration: none; transition: color 160ms ease; }
+.lv .lv-nav nav a[aria-current="page"] { color: #fff; }
+.lv .lv-nav .end { display: flex; gap: 24px; align-items: center; }
+
+/* Buttons: 3px radius like the app; press scales, hover lifts 1px on pointer devices. */
+.lv .lv-b { display: inline-flex; align-items: center; justify-content: center; height: 46px; padding: 0 20px; border-radius: 3px; border: 1px solid transparent; font: 500 15px var(--font); text-decoration: none; white-space: nowrap; transition: transform 160ms var(--e), background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease; }
+.lv .lv-b:active { transform: scale(0.97); transition-duration: 100ms; }
+.lv .lv-b.sm { height: 36px; padding: 0 14px; font-size: 14px; }
+.lv .lv-b.red { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
+.lv .lv-b.ghost { background: transparent; color: var(--on); border-color: #66767b; }
+.lv .lv-ctas { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+
+/* Hero: the slate frame. A split first screen (layout.md: structure matches content; new-work: the first viewport
+   demonstrates the mechanism): the copy on 5/12, the live Overview on 7/12, cropped where the frame ends. */
+.lv .lv-hero { background: var(--slate); color: var(--on); padding: 56px 0 0; overflow: clip; }
+.lv .lv-hero .lv-col { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: start; }
+.lv .lv-hero .copy { padding: 24px 0 64px; }
+.lv .lv-hero h1 { font: 800 clamp(38px, 3.6vw, 54px)/1.06 var(--font); letter-spacing: -0.012em; color: #fff; }
+.lv .lv-hero h1 .w { display: inline-block; }
+.lv .lede { margin-top: 20px; font-size: 18px; line-height: 1.5; color: var(--on2); max-width: 44ch; }
+/* The app canvas (World B's sage sheet in the slate frame), cut by the frame's bottom edge with a short fade. */
+.lv .lv-canvas { align-self: stretch; max-height: 640px; overflow: hidden; padding: 20px 20px 0; background: var(--canvas); color: var(--ink); border-radius: 16px 16px 0 0; display: grid; gap: 12px; align-content: start;
+  -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent); mask-image: linear-gradient(180deg, #000 78%, transparent); }
+
+/* The Do-this-now card: warm tint with a blush ring, as in the app. */
+.lv .lv-now { background: linear-gradient(180deg, #fff3ee, #fff 60%); border-radius: 12px; box-shadow: 0 0 0 1px #f3d5cb, var(--lift); padding: 22px 22px 18px; color: var(--ink); }
+.lv .lv-now .lbl { font: 600 14px var(--font); color: var(--red); }
+.lv .lv-now .act { margin-top: 8px; font: 800 26px/1.15 var(--font); letter-spacing: -0.01em; }
+.lv .lv-now .why { margin-top: 10px; color: var(--ink2); }
+.lv .lv-now .why b { color: var(--red); font-weight: 700; }
+.lv .lv-now .nx { margin-top: 18px; font: 600 14px var(--font); color: var(--ink3); }
+.lv .lv-now .then { list-style: none; margin: 6px 0 0; padding: 0; }
+.lv .lv-now .then li { display: grid; grid-template-columns: minmax(0, 1fr) 96px 52px; align-items: center; gap: 16px; padding: 8px 0; border-top: 1px solid #f0e2dc; font: var(--t-meta); color: var(--ink2); }
+.lv .lv-now .then li:first-child { color: var(--ink); font-weight: 600; }
+.lv .lv-now .then .lb { display: block; height: 10px; border-radius: 0 4px 4px 0; background: #9aa7a1; }
+.lv .lv-now .then .lb.first { background: var(--red); }
+.lv .lv-now .then b { text-align: right; }
+.lv .lv-now .tip { text-decoration: underline dotted #b9c3be; text-underline-offset: 3px; cursor: help; }
+.lv .lv-now .then b { font-variant-numeric: tabular-nums; color: var(--ink); }
+
+/* Channel rows: one white block each, money in a mint well, leak in red only when it is below its usual rate. */
+.lv .lv-chs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.lv .lv-ch { display: grid; grid-template-columns: minmax(0, 1.25fr) 116px minmax(0, 1fr); grid-template-areas: "nm well leak" "fx fx fx"; gap: 10px 16px; align-items: center; padding: 12px 14px 12px 16px; background: var(--block); border-radius: 12px; box-shadow: var(--lift); color: var(--ink); text-decoration: none; transition: transform 200ms var(--e), box-shadow 200ms var(--e); }
+.lv .lv-ch .nm { grid-area: nm; display: grid; }
+.lv .lv-ch .nm b { font: 700 16px/1.3 var(--font); }
+.lv .lv-ch .nm span { font-size: 14px; color: var(--ink3); }
+.lv .lv-ch .well { grid-area: well; align-self: stretch; display: grid; align-content: center; background: var(--well); border-radius: 8px; padding: 6px 12px; }
+.lv .lv-ch .well b { font: 800 22px/1.1 var(--font); font-variant-numeric: tabular-nums; }
+.lv .lv-ch .well span { font-size: 14px; color: var(--ink3); }
+.lv .lv-ch .leak { grid-area: leak; font-size: 14px; color: var(--ink2); }
+.lv .lv-ch .leak b { font-variant-numeric: tabular-nums; color: var(--ink); }
+.lv .lv-ch .leak.bad b { color: var(--red); }
+.lv .lv-ch .fx { grid-area: fx; display: flex; gap: 8px; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--hair); font-size: 14px; color: var(--ink2); min-width: 0; }
+.lv .lv-ch .fx span { min-width: 0; }
+.lv .lv-ch .fx b { font-variant-numeric: tabular-nums; color: var(--red); white-space: nowrap; }
+
+/* The full rows (owner 22:45 note 1): the width carries the story left to right. Name and tools, the channel's funnel
+   with its leak step in red and the rate under it, the money well, the ranked fix with its $. One row per channel. */
+.lv .lv-chs.big { gap: 12px; }
+.lv .lv-chs.big .lv-ch { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 188px minmax(0, 1fr); grid-template-areas: "nm lk well fx"; gap: 0 32px; padding: 22px 24px 22px 28px; }
+.lv .lv-chs.big .nm { gap: 4px; }
+.lv .lv-chs.big .nm b { font: 700 20px/1.25 var(--font); letter-spacing: -0.005em; }
+.lv .lv-chs.big .nm span { font-size: 15px; color: var(--ink2); }
+.lv .lv-chs.big .lk-col { grid-area: lk; display: grid; gap: 8px; }
+.lv .lv-chs.big .leak { grid-area: auto; font-size: 16px; }
+.lv .lv-chs.big .lk-col.bad .leak b { color: var(--red); }
+.lv .fn { display: flex; align-items: flex-end; gap: 4px; height: 44px; }
+.lv .fn i { width: 22px; background: #b7c4bd; border-radius: 3px 3px 0 0; }
+.lv .fn i.lk { background: var(--ink3); }
+.lv .fn i.lk.bad { background: var(--red); }
+.lv .lv-chs.big .well { padding: 12px 16px; border-radius: 10px; }
+.lv .lv-chs.big .well b { font-size: 34px; letter-spacing: -0.01em; }
+.lv .lv-chs.big .well span { font-size: 15px; color: var(--ink2); }
+.lv .lv-chs.big .fx { display: grid; gap: 2px; align-content: center; padding-top: 0; border-top: 0; font-size: 16px; line-height: 1.35; color: var(--ink); }
+.lv .lv-chs.big .fx b { font: 800 20px/1.2 var(--font); }
+.lv .mu { color: var(--ink3); }
+.lv .lv-sample { font-size: 14px; color: var(--ink3); }
+
+/* Sections on the canvas. One spacing rhythm: 96px between sections, more above a heading than below. */
+.lv .lv-sec { padding: 96px 0 0; }
+.lv .lv-sec .hd { max-width: 60ch; margin-bottom: 28px; }
+.lv .lv-sec h2, .lv .lv-trust h2 { font: 800 clamp(28px, 2.6vw, 38px)/1.12 var(--font); letter-spacing: -0.01em; }
+.lv .lv-sec .hd p { margin-top: 12px; color: var(--ink2); font-size: 17px; }
+
+/* How it works: a real sequence, so the numbers carry information; three across one rule, full column width. */
+.lv .lv-steps { list-style: none; margin: 0; padding: 0; counter-reset: s; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto auto; gap: 0 40px; }
+.lv .lv-steps > li { counter-increment: s; display: grid; align-content: start; grid-template-columns: 40px minmax(0, 1fr); grid-row: span 3; grid-template-rows: subgrid; gap: 4px 12px; padding: 20px 0 0; border-top: 2px solid var(--slate); }
+.lv .lv-steps > li::before { content: counter(s); grid-row: span 2; font: 800 24px/1.15 var(--font); color: var(--red); }
+.lv .lv-steps > li > h3 { font: 700 19px/1.3 var(--font); }
+.lv .lv-steps > li > p { color: var(--ink2); max-width: 60ch; }
+/* Each step's live piece of the demo (note 2): a white block that opens into the demo. */
+.lv .lv-steps .vis { grid-column: 1 / -1; margin-top: 16px; }
+.lv .v-tools { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lv .v-tools a, .lv .v-trace, .lv .v-fix { display: grid; background: var(--block); border-radius: 12px; box-shadow: var(--lift); color: var(--ink); text-decoration: none; transition: transform 200ms var(--e), box-shadow 200ms var(--e); }
+.lv .v-tools a { padding: 10px 12px; gap: 2px; border-radius: 10px; }
+.lv .v-tools b { font: 700 15px/1.3 var(--font); }
+.lv .v-tools span { font-size: 14px; color: var(--ink2); }
+.lv .v-tools .connected span { color: var(--met); }
+.lv .v-tools .not_connected { box-shadow: 0 0 0 1px var(--hair); background: transparent; }
+.lv .v-trace { padding: 14px 16px; gap: 10px; min-height: 104px; }
+.lv .v-trace > b { font: 700 16px/1.3 var(--font); overflow-wrap: anywhere; }
+.lv .v-trace ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; }
+.lv .v-trace li { display: inline-flex; align-items: center; font-size: 14px; }
+.lv .v-trace li > span { padding: 3px 8px; background: var(--well); border-radius: 6px; font-weight: 600; }
+.lv .v-trace li:last-child > span { background: var(--slate); color: #fff; }
+.lv .v-trace small { padding: 0 6px; font-size: 14px; color: var(--ink2); }
+.lv .v-trace small::before { content: ""; display: inline-block; width: 10px; height: 2px; margin-right: 4px; vertical-align: middle; background: #9aaaa2; }
+.lv .v-fix { padding: 14px 16px; gap: 4px; background: linear-gradient(180deg, #fff3ee, #fff 70%); box-shadow: 0 0 0 1px #f3d5cb, var(--lift); }
+.lv .v-fix .t { font: 700 16px/1.35 var(--font); }
+.lv .v-fix b { font: 800 30px/1.1 var(--font); color: var(--red); font-variant-numeric: tabular-nums; }
+.lv .v-fix .mth { font-size: 14px; color: var(--ink2); }
+.lv .sk { min-height: 96px; background: #e2e8e3; border-radius: 12px; }
+/* Incidents: each one a white block; the seven days as small bars, the last day in red. */
+.lv .lv-inc { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.lv .lv-inc a { display: grid; grid-template-columns: minmax(0, 1fr) 60px 170px 120px; gap: 4px 24px; align-items: center; padding: 16px 20px; background: var(--block); border-radius: 12px; box-shadow: var(--lift); color: var(--ink); text-decoration: none; transition: transform 200ms var(--e), box-shadow 200ms var(--e); }
+.lv .lv-inc .nm { display: grid; }
+.lv .lv-inc .nm b { font: 700 17px/1.3 var(--font); }
+.lv .lv-inc .nm span { font-size: 14px; color: var(--ink3); }
+.lv .lv-inc .cmp { display: flex; align-items: flex-end; gap: 6px; height: 36px; }
+.lv .lv-inc .cmp i { width: 18px; background: #b7c4bd; border-radius: 3px 3px 0 0; }
+.lv .lv-inc .cmp i.now { background: var(--red); }
+.lv .lv-inc .vs { font-size: 14px; color: var(--ink2); }
+.lv .lv-inc .vs b { display: block; font: 800 22px/1.1 var(--font); color: var(--red); font-variant-numeric: tabular-nums; }
+.lv .lv-inc .usd { font-size: 14px; color: var(--ink2); text-align: right; }
+.lv .lv-inc .usd b { display: block; font: 800 22px/1.1 var(--font); color: var(--ink); font-variant-numeric: tabular-nums; }
+.lv .lv-sec .lv-sample { margin-top: 12px; }
+
+/* Experiments: one card per ranked fix, as many columns as cards (no empty space beside a lone card). A replay the
+   demo ran shows before and after on one track; a fix not yet replayed shows its leak and its $. */
+.lv .lv-exp { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 12px; }
+.lv .lv-exp a { height: 100%; box-sizing: border-box; display: grid; grid-template-rows: auto auto 1fr auto; gap: 8px; padding: 18px 20px; background: var(--block); border-radius: 12px; box-shadow: var(--lift); color: var(--ink); text-decoration: none; transition: transform 200ms var(--e), box-shadow 200ms var(--e); }
+.lv .lv-exp .stt { font: 600 14px var(--font); color: var(--ink2); }
+.lv .lv-exp .nm { font: 700 18px/1.3 var(--font); }
+.lv .lv-exp .ba { position: relative; height: 10px; background: var(--canvas); border-radius: 5px; overflow: hidden; }
+.lv .lv-exp .ba i { position: absolute; inset: 0 auto 0 0; background: #8fa39a; border-radius: 5px; }
+.lv .lv-exp .ba i.after { background: var(--met); height: 4px; top: 3px; }
+.lv .lv-exp .mt { font-size: 15px; color: var(--ink2); }
+.lv .lv-exp .mt b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.lv .lv-exp .mt b.up { color: var(--met); }
+.lv .lv-exp .usd { display: flex; align-items: baseline; gap: 8px; font-size: 15px; color: var(--ink2); }
+.lv .lv-exp .usd b { font: 800 26px/1.15 var(--font); color: var(--red); font-variant-numeric: tabular-nums; }
+.lv .lv-exp .go { font-weight: 600; font-size: 15px; text-decoration: underline; text-decoration-color: var(--red); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.lv .lv-exp .sk { height: 200px; }
+.lv .lv-err { padding: 16px 20px; background: var(--block); border-radius: 12px; box-shadow: var(--lift); }
+
+/* Trust and footer. */
+.lv .lv-trust { margin-top: 112px; background: var(--block); padding: 80px 0 88px; }
+.lv .lv-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 64px; }
+.lv .lv-trust .lk { margin-top: 16px; }
+.lv .lv-trust a { font-weight: 700; color: var(--ink); text-decoration-color: var(--red); text-decoration-thickness: 2px; }
+.lv .lv-trust dl { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 40px; }
+.lv .lv-trust dt { font: 700 17px var(--font); margin-bottom: 4px; }
+.lv .lv-trust dd { margin: 0; color: var(--ink2); }
+.lv .lv-foot { background: var(--block); border-top: 1px solid var(--hair); padding: 22px 0 28px; font-size: 14px; color: var(--ink2); }
+.lv .lv-foot .lv-col { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; }
+.lv .lv-foot .brand { color: var(--ink); font-size: 15px; }
+.lv .lv-foot nav { display: flex; gap: 20px; margin-left: auto; }
+.lv .lv-foot a { color: var(--ink); font-weight: 600; }
+
+/* Pointer devices: blocks lift 2px and deepen their shadow (World B). */
+@media (hover: hover) and (pointer: fine) {
+  .lv .lv-nav nav a:hover, .lv .lv-nav .si:hover { color: #fff; }
+  .lv .lv-b:hover { transform: translateY(-1px); }
+  .lv .lv-b:active { transform: scale(0.97); }
+  .lv .lv-b.red:hover { background: var(--red2); box-shadow: 0 6px 16px -8px rgba(195, 52, 27, 0.7); }
+  .lv .lv-b.ghost:hover { background: rgba(238, 241, 236, 0.08); border-color: #8d9a9e; }
+  .lv .lv-ch:hover, .lv .lv-inc a:hover, .lv .lv-exp a:hover, .lv .v-tools a:hover, .lv .v-trace:hover, .lv .v-fix:hover { transform: translateY(-2px); box-shadow: var(--lift2); }
+  .lv .v-fix:hover { box-shadow: 0 0 0 1px #f3d5cb, var(--lift2); }
+}
+
+/* Load sequence: fade and rise from --dy, staggered by --d. */
+@keyframes lv-rise { from { opacity: 0; transform: translateY(var(--dy, 12px)); } }
+@media (prefers-reduced-motion: no-preference) {
+  .lv .lv-r { animation: lv-rise 380ms var(--e) var(--d, 0ms) both; }
+  .lv h1 .w.lv-r { animation-duration: 340ms; }
+  /* How it works reveals once on scroll: steps rise in order, the trace's stages draw left to right. */
+  .lv .lv-steps > li { transition: opacity 420ms var(--e) var(--d, 0ms), transform 420ms var(--e) var(--d, 0ms); }
+  .lv .lv-steps[data-in="0"] > li { opacity: 0; transform: translateY(16px); }
+  .lv .v-trace li { transition: opacity 300ms var(--e) calc(300ms + var(--i) * 70ms); }
+  .lv .lv-steps[data-in="0"] .v-trace li { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lv .lv-b, .lv .lv-ch, .lv .lv-inc a, .lv .lv-exp a, .lv .v-tools a, .lv .v-trace, .lv .v-fix { transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease; }
+  .lv .lv-b:hover, .lv .lv-b:active, .lv .lv-ch:hover, .lv .lv-inc a:hover, .lv .lv-exp a:hover, .lv .v-tools a:hover, .lv .v-trace:hover, .lv .v-fix:hover { transform: none; }
+}
+
+/* Tablet: the hero and two-column parts stack; the canvas keeps its crop under the copy. */
+@media (max-width: 960px) {
+  .lv .lv-hero .lv-col { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .lv .lv-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .lv .lv-hero .copy { padding: 0 0 40px; }
+  .lv .lv-canvas { max-height: 520px; }
+  .lv .lv-inc a { grid-template-columns: minmax(0, 1fr) 60px 120px; }
+  .lv .lv-chs.big .lv-ch { grid-template-columns: minmax(0, 1fr) 188px; grid-template-areas: "nm well" "lk well" "fx fx"; gap: 14px 24px; }
+  .lv .lv-exp { grid-template-columns: minmax(0, 1fr); }
+  .lv .lv-inc .usd { grid-column: 3; }
+  .lv .lv-inc .vs { grid-column: 1 / 3; grid-row: 2; }
+  .lv .lv-steps { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 0; }
+  .lv .lv-steps > li { grid-row: auto; grid-template-rows: auto auto auto; }
+  .lv .lv-steps > li { padding-bottom: 20px; }
+}
+/* Phone: 24px gutters; channel rows stack to name and money, then leak, then fix. */
+@media (max-width: 640px) {
+  .lv .lv-col { padding: 0 24px; }
+  .lv .lv-nav { padding: 0 16px; gap: 14px; height: 56px; }
+  .lv .lv-nav nav { display: none; }
+  .lv .lv-nav .end { margin-left: auto; gap: 14px; }
+  .lv .lv-hero { padding-top: 24px; }
+  .lv .lv-hero h1 { font-size: 32px; line-height: 1.08; }
+  .lv .lede { font-size: 16px; margin-top: 12px; }
+  .lv .lv-hero .copy { padding-bottom: 24px; }
+  .lv .lv-ctas { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .lv .lv-ctas .lv-b { padding: 0 12px; }
+  .lv .lv-canvas { margin: 0 -12px; padding: 12px 12px 0; gap: 10px; max-height: 460px; }
+  .lv .lv-ch { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nm well" "leak leak" "fx fx"; gap: 8px 12px; }
+  .lv .lv-ch .well { padding: 4px 10px; }
+  .lv .lv-now { padding: 18px 16px 14px; }
+  .lv .lv-now .act { font-size: 20px; }
+  .lv .lv-now .then li { grid-template-columns: minmax(0, 1fr) 48px 44px; gap: 10px; }
+  .lv .lv-sec { padding-top: 72px; }
+  .lv .lv-inc a { grid-template-columns: minmax(0, 1fr) auto; padding: 14px 16px; gap: 10px 16px; }
+  .lv .lv-inc .nm { grid-column: 1 / -1; }
+  .lv .lv-inc .cmp { display: none; }
+  .lv .lv-inc .vs { grid-column: 1; grid-row: 2; }
+  .lv .lv-inc .usd { grid-column: 2; grid-row: 2; }
+  .lv .lv-chs.big .lv-ch { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nm well" "lk lk" "fx fx"; gap: 14px 12px; padding: 16px; }
+  .lv .lv-chs.big .nm b { font-size: 18px; }
+  .lv .lv-chs.big .well { padding: 8px 12px; }
+  .lv .lv-chs.big .well b { font-size: 26px; }
+  .lv .lv-chs.big .lk-col { grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 12px; }
+  .lv .fn { height: 36px; gap: 3px; }
+  .lv .fn i { width: 14px; }
+  .lv .lv-chs.big .fx { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
+  .lv .lv-chs.big .fx b { font-size: 18px; }
+  .lv .v-tools { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .lv .lv-exp a { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
+  .lv .lv-trust { margin-top: 80px; padding: 56px 0 64px; }
+  .lv .lv-trust dl { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .lv .lv-foot nav { margin-left: 0; }
+}
+@media (max-width: 370px) {
+  .lv .lv-nav .lv-b.sm { padding: 0 10px; }
+  .lv .lv-ctas { grid-template-columns: 1fr; }
+}

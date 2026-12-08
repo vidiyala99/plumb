@@ -1,0 +1,135 @@
+/* Audit: a funnel strip with red pins over a ranked fix list (briefs/audit-polish.md). House tokens from app.css; one
+   red = meetings lost. Labels use Archivo (the body face) at 14px, metadata at 13px. Motion: press 120 ms (app.css),
+   pin hover 160 ms, drill chevron 200 ms, all ease-out; nothing moves on its own. */
+:root { --ease: cubic-bezier(0.23, 1, 0.32, 1); }
+.lede.big { font: 500 18px/1.45 var(--font); margin: 0 0 20px; max-width: 70ch; text-wrap: pretty; }
+.lede.big b { font-weight: 800; }
+.lede.big .late { color: var(--late); }
+
+/* Marks shared by the HTML strings in lib/audit-data.js */
+.ev { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink2); text-decoration: none; padding: 3px 0; }
+.ev b { color: var(--ink); font-weight: 700; }
+.ev:hover { color: var(--ink); text-decoration: underline; }
+.meter { display: inline-block; width: 44px; height: 8px; background: var(--band); flex: none; }
+.meter i { display: block; height: 100%; background: var(--ink2); }
+.segbar { display: flex; height: 22px; gap: 2px; min-width: 0; }
+.segbar i { font: 600 13px/22px var(--font); font-style: normal; color: #fff; padding: 0 6px; white-space: nowrap; overflow: hidden; min-width: 3px; }
+.s-hot { background: var(--ink); } .s-warm { background: #52626a; } .s-cold { background: #aab4b4; color: var(--ink) !important; } .s-no { background: #c2cac5; color: var(--ink) !important; }
+.tn { font-size: 13px; color: var(--ink2); }
+.tn .up { color: var(--met); } .tn .down { color: var(--late); }
+.btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; display: inline-flex; align-items: center; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.ph { border: 1px dashed var(--ink3); background: repeating-linear-gradient(135deg, transparent 0 8px, #eef1ec 8px 16px); }
+.phtag { font: 600 13px var(--font); color: var(--ink); border: 1px solid var(--ink3); background: var(--sheet); padding: 1px 7px; border-radius: 3px; white-space: nowrap; }
+.chipw { font: 500 13px/1.4 var(--font); color: var(--ink2); background: var(--band); padding: 2px 8px; border-radius: 3px; white-space: nowrap; display: inline-block; }
+.fixc { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.fixc p { margin: 0; font-weight: 600; }
+.fixc > div { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* Map: stations are bars; each gap column is weighted by its pins (--cols from Audit.tsx). */
+.mapsheet { padding: 16px 20px 14px; }
+.mapsheet .sh { margin-bottom: 8px; }
+.amap { display: grid; grid-template-columns: var(--cols, 104px repeat(5, minmax(0, 1fr) 96px)); align-items: stretch; margin: 0; }
+.stn { display: flex; flex-direction: column; justify-content: flex-end; min-height: 188px; }
+.stn .col { background: var(--ink2); width: 100%; min-height: 3px; }
+.stn .lab { font: 600 14px var(--font); margin-top: 8px; }
+.stn .cnt { font: 800 22px/1 var(--font); margin-bottom: 6px; letter-spacing: -0.01em; }
+.stn.src .lab { color: var(--ink2); }
+.stn.src.ph { padding: 0 4px 2px; }
+.stn.src.ph .col { height: 100%; background: transparent; }
+.chs .chl { display: flex; flex-direction: column; gap: 2px; font: 500 13px/1.3 var(--font); color: var(--ink2); margin-bottom: 6px; }
+.chs .chl b { color: var(--ink); font-weight: 700; }
+.chs .chcol { display: flex; flex-direction: column; gap: 2px; background: transparent; }
+.chs .chcol i { display: block; background: var(--ink3); min-height: 2px; }
+.chs .chcol i.unk { background: var(--band); }
+.gp { display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 0; min-width: 0; }
+.gp .pins { container-type: inline-size; }
+/* A narrow leg (one big pin, short column) stacks each name under its pin instead of squeezing it to a word per line. */
+@container (max-width: 170px) { .pr { flex-direction: column; align-items: flex-start; gap: 4px; } }
+.gp .pins { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.gp .conv { font: 500 13px var(--font); color: var(--ink3); margin-top: auto; text-align: center; padding-bottom: 28px; white-space: nowrap; }
+.gp .conv b { color: var(--ink2); font-weight: 700; }
+.pr { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pin { display: grid; place-items: center; flex: none; border-radius: 50%; background: var(--late); color: #fff; font: 800 14px var(--font); text-decoration: none;
+  box-shadow: 0 0 0 2px var(--sheet); transition: transform 160ms var(--ease), box-shadow 160ms var(--ease); }
+.pin:focus-visible { transform: scale(1.08); }
+.pin:active { transform: scale(0.97); }
+.pin.on { box-shadow: 0 0 0 2px var(--sheet), 0 0 0 4px var(--ink); }
+.pin.hot { transform: scale(1.12); }
+.pin.ph { background: var(--sheet); color: var(--ink); border: 1.5px dashed var(--ink3); width: 24px; height: 24px; font-size: 13px; }
+.pn { font: 500 14px/1.3 var(--font); color: var(--ink); text-decoration: none; min-width: 0; text-wrap: pretty; }
+.pr:has(.pin.on) .pn { font-weight: 700; }
+@media (hover: hover) and (pointer: fine) { .pin:hover { transform: scale(1.08); } .pr:hover .pn { text-decoration: underline; } }
+.pkey { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid #e6eae5; font-size: 13px; color: var(--ink2); }
+.pkey .kv { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ink2); }
+.pkey .kv i { display: inline-block; border-radius: 50%; background: var(--late); }
+.pkey .kv i.ph { width: 20px; height: 20px; background: var(--sheet); border: 1.5px dashed var(--ink3); }
+
+/* Fix list: one row per gap, the first open */
+.fixes { margin-top: 20px; padding: 14px 20px 6px; }
+.fixes .sh { margin-bottom: 4px; }
+.fx { border-top: 1px solid var(--rule); scroll-margin-top: calc(var(--top, 60px) + 12px); }
+.fixes .fx:first-of-type { border-top: 0; }
+.fx > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 56px minmax(0, 1.4fr) minmax(230px, 1fr) minmax(240px, 1.1fr) 24px; gap: 20px; align-items: center; padding: 20px 0; }
+.fx > summary::-webkit-details-marker { display: none; }
+.fx .gr { font: 800 40px/1 var(--font); color: var(--ink3); letter-spacing: -0.03em; }
+.fx.first .gr { color: var(--late); }
+.fx h3 { font: 800 18px/1.25 var(--font); margin: 0 0 8px; letter-spacing: -0.01em; text-wrap: balance; }
+.fx .chipw { margin: 0 2px 4px 0; }
+.fx .chev { width: 11px; height: 11px; border-right: 2px solid var(--ink2); border-bottom: 2px solid var(--ink2); transform: rotate(45deg); transition: transform 200ms var(--ease); justify-self: center; }
+.big3w { display: flex; flex-direction: column; gap: 8px; }
+.big3 { display: flex; gap: 24px; align-items: flex-end; }
+.big3 div { display: flex; flex-direction: column; font-size: 13px; color: var(--ink2); gap: 4px; }
+.big3 b { font: 800 28px/1 var(--font); color: var(--ink); }
+.big3 b.late { color: var(--late); }
+.smp { font-size: 13px; color: var(--ink2); }
+.smp.small { color: var(--ink); font-weight: 600; }
+.drill { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 40px; padding: 4px 0 28px 76px; }
+.dcol { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.drill h4 { margin: 0 0 8px; }
+.drill section { min-width: 0; }
+.basis { font-size: 14px; line-height: 1.55; color: var(--ink2); margin: 0; max-width: 68ch; text-wrap: pretty; }
+.dwhy { display: flex; flex-direction: column; gap: 4px; }
+.drill ol { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 28px; }
+.drill li { font-size: 14px; line-height: 1.4; padding: 4px 0; break-inside: avoid; }
+.drill li .tn { display: block; }
+.drill li a { text-decoration: none; font-weight: 600; } .drill li a:hover { text-decoration: underline; }
+.fx.hl > summary { animation: hl 1200ms var(--ease); }
+@keyframes hl { from { background: var(--sel); } to { background: transparent; } }
+.fx.sm > summary { padding: 14px 0; }
+.fx.sm .gr { font-size: 26px; }
+.fx.sm h3 { font-size: 16px; }
+.fx.sm .big3 b { font-size: 20px; }
+/* A placeholder row reads as a row of the list, not a card inside the card: same rule, dashed marker, a tag. */
+.fx.miss { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 14px 0; border: 0; border-top: 1px solid var(--rule); background: none; }
+.fx.miss .gr { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1.5px dashed var(--ink3); font-size: 16px; color: var(--ink2); }
+.fx.miss:focus { outline: none; }
+.fx.miss h3 { margin-bottom: 2px; }
+.audit-foot .foot { max-width: 58ch; }
+
+@media (max-width: 900px) {
+  .mapsheet, .fixes { padding-left: 14px; padding-right: 14px; }
+  .amap { grid-template-columns: minmax(0, 1fr); }
+  .stn, .stn.src.ph { min-height: 0; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; }
+  .stn .col { height: 14px !important; width: auto; flex: 0 1 calc(var(--w, 100%) * 0.55); order: 3; }
+  .stn .lab { margin: 0; width: 92px; flex: none; order: 1; }
+  .stn .cnt { width: 40px; flex: none; font-size: 18px; margin: 0; order: 2; }
+  .stn.src.ph { padding: 6px 8px; }
+  .stn.src.ph .col { flex: 0 0 14px; }
+  .stn .phtag { order: 2; }
+  .chs .chl { order: 2; margin: 0; flex-direction: row; flex-wrap: wrap; gap: 2px 10px; }
+  .chs .chcol { flex-direction: row; }
+  .gp { flex-direction: row; align-items: center; border-left: 1px solid var(--rule); margin: 4px 0 4px 20px; padding: 10px 0 10px 14px; min-height: 40px; }
+  .gp .pins { flex: 1; }
+  .gp .conv { margin: 0 0 0 auto; padding: 0; white-space: nowrap; }
+  .fx > summary { grid-template-columns: 40px minmax(0, 1fr) 20px; gap: 12px; }
+  .fx > summary > :nth-child(3), .fx > summary > :nth-child(4) { grid-column: 2; }
+  .fx > summary > .chev { grid-row: 1; grid-column: 3; }
+  .fx .gr { font-size: 30px; }
+  .drill { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
+  .drill ol { columns: 1; }
+  .fx.miss { grid-template-columns: 40px minmax(0, 1fr); gap: 12px; }
+  .fx.miss .phtag { grid-column: 2; justify-self: start; }
+  .fx .chipw { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) { .pin, .fx .chev { transition: none; } .fx.hl > summary { animation: none; } }

@@ -1,4 +1,4 @@
-// Plumb, production: one Worker serves the API (api/worker) and the portal (portal/app) on one origin.
+// Plumb, production: one Worker serves the API (api/worker) and the portal (portal/web, built to dist) on one origin.
 // Local dev and the contract tests keep using api/worker/wrangler.toml; this file is for `wrangler deploy` and the
 // Deploy to Cloudflare button (SELFHOST.md). It must never carry a test setting: CLOCK, DEV_INSECURE_HOSTS,
 // HUBSPOT_API_BASE, EVALUATOR_VERSIONS.
@@ -23,9 +23,13 @@
     "ALLOWED_ORIGINS": ""   // only for a portal on another origin; the portal served below is same-origin
   },
 
-  // The portal. Paths that match a file are served without running the Worker; /v1/*, /oauth/* and /webhooks/*
-  // match no file and reach the Worker. portal/app/.assetsignore keeps screenshots out of the upload.
-  "assets": { "directory": "portal/app" },
+  // The portal: a React app that `npm run build` (Vite) writes to portal/web/dist. The Worker runs first for the API
+  // paths; any other path that matches no file gets index.html and the app's router draws it.
+  "assets": {
+    "directory": "portal/web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/v1/*", "/oauth/*", "/webhooks/*", "/__scheduled"]
+  },
 
   // No database_id: `wrangler d1 migrations apply DB --remote` and `wrangler deploy` find the database by name, and
   // the Deploy to Cloudflare button provisions it and writes the id into the founder's copy.

@@ -6,16 +6,13 @@ from collections import Counter
 from common.canon import NOW, iso
 from shape_b.replay import view
 
-from . import annotations, evaluators, experiment, monitors, traces
+from . import accounts, annotations, calibrate, channels, evaluators, experiments, incidents, monitors, traces
 from .connectors import CONNECTED
 
 LIMITS = [
     "Sample data: fictional companies on .example domains and fictional people; raw records made by workspace/synth.py.",
     "LLM-judge verdicts in the sample come from the deterministic stub provider (rules standing in for a model); "
     "with her own key the same prompts go to the provider she picks.",
-    "Replay is exact only for rules (routing, first-touch timing). Meeting figures under a rule change are estimates: "
-    "they compare fast- and slow-followed leads in the dataset, and Hot leads are both routed to the AE (faster) and "
-    "likelier to meet, so the estimate overstates the effect.",
     "Monitors and online evaluators only fire for moments after the workspace connected (" + iso(CONNECTED) + ").",
 ]
 
@@ -58,40 +55,48 @@ def build(log, now=NOW):
                          "feedback": {e: {"runs": sum(f["evaluator"] == e for f in fb),
                                           "passed": sum(f["evaluator"] == e and f["passed"] for f in fb)} for e in evaluators.REGISTRY}})
     evs = []
+    cal = calibrate.promoted(log, now)
     for name, reg in evaluators.REGISTRY.items():
         fb = [f for f in feedback if f["evaluator"] == name]
-        lab = [f for f in fb if f["label"]]
-        evs.append({"name": name, **reg, "judge": fb[0]["judge"] if fb else None, "runs": len(fb),
+        version = evaluators.current(name, cal)
+        # agreement: her labels carried to the current version (a label says which verdict is right on that step)
+        lab = calibrate.labelled(v.decisions, v.outcomes, name, version)
+        tries = [d for d in v.decisions if d["layer"] == "calibration" and d["name"] == name]
+        evs.append({"name": name, **reg, "version": version, "judge": fb[0]["judge"] if fb else None, "runs": len(fb),
                     "passed": sum(f["passed"] for f in fb), "pass_rate": _rate(sum(f["passed"] for f in fb), len(fb)),
-                    "labelled": len(lab), "agreed": sum(f["label"]["right"] for f in lab),
-                    "agreement": _rate(sum(f["label"]["right"] for f in lab), len(lab))})
+                    "labelled": len(lab), "agreed": calibrate.agreed(lab), "agreement": _rate(calibrate.agreed(lab), len(lab)),
+                    "calibration": calibrate.summary(max(tries, key=lambda d: (d["decided_at"], d["id"]))) if tries else None})
     mons = [{"name": n, **reg, "fired": sum(a["monitor"] == n for a in alerts)} for n, reg in monitors.REGISTRY.items()]
-    exp_rows = [d for d in v.decisions if d["layer"] == "experiment"]
-    replayed = experiment.replay(log, now) if exp_rows else None
     queue = [f for f in feedback if f["in_queue"]]
     trace_of = {t["person"]: t["id"] for t in trs if t["person"]}
-    contact_person = {e["raw"]["row"]["id"]: e["person_key"] for e in v.events
-                      if e["event_name"] == "crm" and e["fields"]["action"] == "contact_created"}
+    contact_person = {e["raw"]["row"]["id"]: e["person_key"] for e in v.events  # playground runs name a HubSpot contact
+                      if e["source"]["system"] == "hubspot" and e["event_name"] == "crm" and e["fields"]["action"] == "contact_created"}
     play = [{"id": e["id"], "at": e["occurred_at"], "prompt_id": e["fields"]["prompt_id"], "prompt_version": e["fields"]["prompt_version"],
              "byok": e["fields"]["byok"], "ran_on": {"provider": e["fields"]["provider"], "model": e["fields"]["model"]},
              "inputs": e["fields"]["inputs"], "output": e["fields"]["output"],
              "lead_trace_id": trace_of.get(contact_person.get(e["raw"]["row"]["links"]["hubspot_contact_id"]))}
             for e in v.events if e["source"]["system"] == "playground"]
-    return {
+    out = {
         "meta": {"now": iso(now), "connected": iso(CONNECTED), "log_rows": dict(sorted(Counter(r["kind"] for r in log).items())),
                  "limits": LIMITS},
         "projects": projects, "traces": trs, "spans": spans, "rollups": rolls, "rollup_spans": roll_spans,
         "evaluators": evs, "feedback": feedback,
         "monitors": mons, "alerts": alerts,
-        "datasets": [{**experiment.DATASET, "examples": [{"trace_id": r["trace_id"], "inputs": {"scan_at": r["scan_at"], "account": r["account"]},
-                                                          "reference": {"meeting_14d": r["meeting_14d"], "replied_30d": r["replied_30d"]}}
-                                                         for r in (replayed or {"rows": []})["rows"]]}],
-        "experiments": [{"id": d["id"], "dataset": experiment.DATASET["name"], "change": experiment.CHANGE, "decided_at": d["decided_at"],
-                         "metric": d["metric"], "predicted_effect_pts": d["predicted_effect_pts"], "predicted": d["predicted"],
-                         "flips": d["flips"], "resolution": d["resolution"], "summary": replayed["summary"], "rows": replayed["rows"],
-                         "limits": [LIMITS[2], "AE daily capacity is the most first emails the AE sent on one day in the dataset; "
-                                               "overflow slips one day."]} for d in exp_rows],
+        # no dataset: the old one fed a first-email speed replay (owner rejected the premise, 2026-12-07); experiments
+        # are replays on real leaks (experiments.py), filled in below
+        "datasets": [], "experiments": [],
         "playground": play,
+        "channels": None,
         "annotation_queues": [{**annotations.QUEUE, "items": [f["id"] for f in queue],
                                "pending": sum(f["label"] is None for f in queue), "labelled": sum(f["label"] is not None for f in queue)}],
     }
+    out["channels"] = channels.build(v.events, trs, rolls, now)
+    for f in out["channels"]["fixes"]:  # the experiment that tests this fix (experiments.EXPERIMENTS "fix"), if any
+        f["experiment"] = experiments.EXPERIMENT_OF_FIX.get(f["id"])
+    out["incidents"] = incidents.build(v.events, trs, rolls, alerts, mons, out["channels"], now)
+    out["accounts"] = accounts.build(trs, rolls, out["incidents"])
+    out["experiments"] = experiments.build(v.events, trs, out["channels"], now)
+    outcome = experiments.evaluator_outcomes(feedback, v.events, [t for t in rolls if t["kind"] == "deal"], now, {e["name"]: e["version"] for e in evs})
+    for e in evs:
+        e["outcome"] = outcome[e["name"]]
+    return out

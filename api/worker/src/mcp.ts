@@ -9,7 +9,8 @@ type Row = any;
 const MODERN = ["2026-07-28"], LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const SERVER = { name: "plumb", version: "1.2.0" };
 const INSTRUCTIONS = "Traces, evaluators, monitors, experiments and a playground over one sales and GTM funnel log. " +
-  "Each tool answers with the REST API's JSON (see the API's openapi.yaml). To add an evaluator: draft_evaluator -> preview_evaluator -> approve_evaluator.";
+  "Each tool answers with the REST API's JSON (see the API's openapi.yaml). To add an evaluator: draft_evaluator -> preview_evaluator -> approve_evaluator. " +
+  "To fill it from her CRM: ingest_schema, then ingest_rows in batches.";
 
 // ---- tools: name -> REST request. Arguments are checked by the REST layer; here only shape and required keys.
 const S = { type: "string" }, I = { type: "integer", minimum: 1 }, B = { type: "boolean" }, O = { type: "object" };
@@ -36,12 +37,12 @@ const TOOLS: Tool[] = [
     req: (a) => ({ method: "GET", path: `/evaluators/${enc(a.name)}/results`, query: ["passed", "labelled", "project", "trace_id", "after", "before", "page", "page_size"] }) },
   { name: "get_timeseries", description: "A daily series: metric monitor_fires, evaluator_pass_rate or traces_started; group_by monitor, evaluator_version or rating.",
     props: { metric: S, group_by: S, project: S, after: S, before: S }, required: ["metric"], req: () => ({ method: "GET", path: "/timeseries", query: ["metric", "group_by", "project", "after", "before"] }) },
-  { name: "list_experiments", description: "Experiments (a rule change replayed over a dataset of past leads).",
+  { name: "list_experiments", description: "Experiments: a rule on a real leak replayed over past leads (acted vs ignored, meetings, p, verdict worked / did_not / running).",
     props: page, required: [], req: () => ({ method: "GET", path: "/experiments", query: ["page", "page_size"] }) },
-  { name: "get_experiment", description: "One experiment: the change, the dataset and the summary (wins, losses, predicted effect).",
+  { name: "get_experiment", description: "One experiment: the rule, the cohort, the summary (arms, z, p, pipeline $ when it worked) and the verdict.",
     props: { experiment_id: S }, required: ["experiment_id"], req: (a) => ({ method: "GET", path: `/experiments/${enc(a.experiment_id)}` }) },
-  { name: "get_experiment_rows", description: "An experiment's per-lead rows; flip = win, loss, any or none.",
-    props: { experiment_id: S, flip: S, ...page }, required: ["experiment_id"], req: (a) => ({ method: "GET", path: `/experiments/${enc(a.experiment_id)}/rows`, query: ["flip", "page", "page_size"] }) },
+  { name: "get_experiment_rows", description: "An experiment's per-lead rows; arm = acted, ignored or open (window not closed).",
+    props: { experiment_id: S, arm: S, ...page }, required: ["experiment_id"], req: (a) => ({ method: "GET", path: `/experiments/${enc(a.experiment_id)}/rows`, query: ["arm", "page", "page_size"] }) },
   { name: "get_context_docs", description: "Her context documents (ICP, pricing, messaging) that LLM judges and the drafter read.",
     props: {}, required: [], req: () => ({ method: "GET", path: "/context-docs" }) },
   { name: "set_context_docs", description: "Replace her context documents: docs = [{name, text}] (at most 20; 20,000 characters each).",
@@ -61,6 +62,11 @@ const TOOLS: Tool[] = [
   { name: "run_playground", description: "Re-run the follow-up prompt (v1 or v2) on one lead. provider stub needs no key; a live provider uses the X-Provider-Key header configured on this MCP server, never an argument.",
     props: { trace_id: S, prompt_version: S, provider: S, model: S, base_url: S, idempotency_key: S }, required: ["trace_id", "prompt_version", "provider", "model"],
     req: () => ({ method: "POST", path: "/playground/runs", body: ["trace_id", "prompt_version", "provider", "model", "base_url"], idem: true }) },
+  { name: "ingest_schema", description: "How to write her CRM into this workspace: the draft row shape and one worked example per event (lead created, email sent and replied, meeting, stage change, deal). Read it before ingest_rows.",
+    props: {}, required: [], req: () => ({ method: "GET", path: "/ingest/schema" }) },
+  // no idempotency key: a draft's id hangs on its content, so the same rows again are duplicates that add nothing
+  { name: "ingest_rows", description: "Append rows (drafts as ingest_schema shows) from her CRM, at most 1000 per call, oldest first. All or nothing: a rejection lists each bad row as rows[<index>] with the rule; fix those and send again. Re-sending the same rows adds nothing (counted as duplicates).",
+    props: { rows: { type: "array", minItems: 1, maxItems: 1000, items: O } }, required: ["rows"], req: () => ({ method: "POST", path: "/ingest", body: ["rows"] }) },
   { name: "label_feedback", description: "Mark one evaluator result right or wrong (her labels calibrate the judges). The same arguments again change nothing.",
     props: { feedback_id: S, right: B, by: S, note: S, idempotency_key: S }, required: ["feedback_id", "right", "by"],
     req: (a) => ({ method: "POST", path: `/feedback/${enc(a.feedback_id)}/label`, body: ["right", "by", "note"], idem: true }) },

@@ -40,7 +40,8 @@ info:
       and their results stay. Built-in evaluator and monitor names are reserved. Custom LLM judges run on the
       workspace judge (settings.judge, key JUDGE_KEY_<WS>), read her context docs, and default to 500 runs per day.
     - MCP (1.2.0): `POST .../mcp` is a remote MCP server (Streamable HTTP, JSON responses, no sessions) on the same
-      token; every tool is an internal request to the REST operation it names. See api/MCP.md.
+      token; every tool is an internal request to the REST operation it names. See api/MCP.md. ingest_schema and
+      ingest_rows (GET .../ingest/schema, POST .../ingest) let her own agent fill the workspace from any CRM.
 servers:
   - url: http://127.0.0.1:8787
     description: local (wrangler dev + local D1)
@@ -92,6 +93,9 @@ paths:
         its natural key, refs point at rows already stored, time order, outcome after and under its decision's
         pre-registered rule). A row already stored with the same content is a no-op (`duplicates`); the same id with
         different content is rejected (`no_edit`). Re-sending a batch adds 0 rows.
+        A row with no `kind` is a draft event (`DraftEvent`, for an agent mapping her CRM): the server fills id, hashes,
+        `observed_at` (no earlier than the newest stored row) and the rest, then checks it like any row. The same draft
+        again is a duplicate. Draft shape and examples: GET .../ingest/schema.
       operationId: ingest
       parameters:
         - {name: Idempotency-Key, in: header, required: false, description: "Optional. The same key and body again returns the first answer (`replayed: true`) and adds nothing; the same key with another body is 409.", schema: {type: string, pattern: "^[A-Za-z0-9._:-]{1,128}$"}}
@@ -104,6 +108,16 @@ paths:
         "409": {$ref: "#/components/responses/Problem"}
         "415": {$ref: "#/components/responses/Problem"}
         "422": {description: Rows rejected; nothing appended, content: {application/problem+json: {schema: {$ref: "#/components/schemas/Problem"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+
+  /v1/workspaces/{ws}/ingest/schema:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [log]
+      summary: The draft row shape with one worked example per CRM event (MCP ingest_schema)
+      operationId: getIngestSchema
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/IngestSchema"}}}}
         default: {$ref: "#/components/responses/Problem"}
 
   /v1/workspaces/{ws}/projects:
@@ -143,6 +157,12 @@ paths:
         - $ref: "#/components/parameters/outcome"
         - $ref: "#/components/parameters/stage"
         - $ref: "#/components/parameters/channel"
+        - $ref: "#/components/parameters/funnel_stage"
+        - $ref: "#/components/parameters/team"
+        - $ref: "#/components/parameters/vertical"
+        - $ref: "#/components/parameters/source_tool"
+        - $ref: "#/components/parameters/signal_type"
+        - $ref: "#/components/parameters/warning"
         - $ref: "#/components/parameters/kind"
         - {$ref: "#/components/parameters/start_after"}
         - {$ref: "#/components/parameters/start_before"}
@@ -155,6 +175,42 @@ paths:
         - {$ref: "#/components/parameters/page_size"}
       responses:
         "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/TracePage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+        "400": {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/accounts:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [tracing]
+      summary: Accounts with their leads nested (the Traces default unit); an account is kept when one of its leads matches the filters
+      description: Takes the lead filters of GET /traces (not kind). A lead with no account (free mail, no HubSpot company) has no row.
+      operationId: listAccounts
+      parameters:
+        - $ref: "#/components/parameters/project"
+        - $ref: "#/components/parameters/trace_ids"
+        - $ref: "#/components/parameters/evaluator_failing"
+        - $ref: "#/components/parameters/alert"
+        - $ref: "#/components/parameters/rating"
+        - $ref: "#/components/parameters/unrated"
+        - $ref: "#/components/parameters/outcome"
+        - $ref: "#/components/parameters/stage"
+        - $ref: "#/components/parameters/channel"
+        - $ref: "#/components/parameters/funnel_stage"
+        - $ref: "#/components/parameters/team"
+        - $ref: "#/components/parameters/vertical"
+        - $ref: "#/components/parameters/source_tool"
+        - $ref: "#/components/parameters/signal_type"
+        - $ref: "#/components/parameters/warning"
+        - {$ref: "#/components/parameters/start_after"}
+        - {$ref: "#/components/parameters/start_before"}
+        - $ref: "#/components/parameters/q"
+        - name: sort
+          in: query
+          description: "Field, `-` prefix for descending. Ties break on id (the default also puts the latest touch first)."
+          schema: {type: string, default: "-pipeline_usd", enum: ["-pipeline_usd", pipeline_usd, "-last_touch", last_touch, name, "-name"]}
+        - {$ref: "#/components/parameters/page"}
+        - {$ref: "#/components/parameters/page_size"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/AccountPage"}}}}
         default: {$ref: "#/components/responses/Problem"}
         "400": {$ref: "#/components/responses/Problem"}
   /v1/workspaces/{ws}/traces/{trace_id}:
@@ -309,7 +365,7 @@ paths:
     parameters: [{$ref: "#/components/parameters/ws"}]
     get:
       tags: [datasets]
-      summary: One experiment (replay of a rule over a dataset) with its summary
+      summary: One experiment (a rule on a real leak replayed over past leads) with its summary and verdict
       operationId: getExperiment
       parameters: [{name: id, in: path, required: true, schema: {type: string}}]
       responses:
@@ -320,11 +376,11 @@ paths:
     parameters: [{$ref: "#/components/parameters/ws"}]
     get:
       tags: [datasets]
-      summary: Baseline vs candidate per lead; `flip` filters to the leads whose result changes
+      summary: The replay's leads, one row each; `arm` filters
       operationId: listExperimentRows
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
-        - {name: flip, in: query, description: "win, loss, any (win or loss), none (no change)", schema: {type: string, enum: [win, loss, any, none]}}
+        - {name: arm, in: query, description: "acted, ignored, or open (its outcome window has not closed)", schema: {type: string, enum: [acted, ignored, open]}}
         - {$ref: "#/components/parameters/page"}
         - {$ref: "#/components/parameters/page_size"}
       responses:
@@ -413,6 +469,73 @@ paths:
         "404": {$ref: "#/components/responses/Problem"}
         "409": {$ref: "#/components/responses/Problem"}
 
+  /v1/workspaces/{ws}/channels:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [tracing]
+      summary: Channel funnels from each tool's top of funnel to pipeline $ and won $, early warnings, signal yield, fixes ranked by $
+      description: |
+        A port of backend/workspace/channels.py (briefs/channel-funnels.md). Tool stages (kind agg) sum send_stats rows;
+        lead stages count lead traces of the funnel (drill: GET .../traces?channel=<channel>&funnel_stage=<key>);
+        pipeline_usd / won_usd sum the funnel's deal traces (kind=deal&channel=<channel>). Warnings compare the last 7
+        days with the 28 before (a rate worse by 25% or more and by 3 standard errors; drill: ?warning=<id>). Signal
+        yield: acted on = we emailed the account within 7 days; replied, meeting within 30; pipeline = deals created on
+        the account within 60 (drill: ?signal_type=). Fixes rank by usd_at_stake; `basis` holds the inputs of each
+        estimate. Inbox placement is never estimated (needs a seed test).
+      operationId: getChannels
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Channels"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/incidents:
+    parameters: [{$ref: "#/components/parameters/ws"}]
+    get:
+      tags: [tracing]
+      summary: Incidents, grouped by cause, open ones first then by pipeline $ at stake
+      description: |
+        A port of backend/workspace/incidents.py (briefs/incidents.md). Sources: a channel warning that fired, a
+        high-yield signal type left unworked, a monitor that fired on leads. Each value list ORs; filters AND.
+      operationId: listIncidents
+      parameters:
+        - {name: channel, in: query, schema: {type: string}, description: "A funnel (email_marketing, outbound, events, paid, inbound) or unknown (signal incidents)"}
+        - {name: source_tool, in: query, schema: {type: string}}
+        - {name: team, in: query, schema: {type: string}, description: The owner team; unknown = none}
+        - {name: status, in: query, schema: {type: string}, description: "open, acknowledged, resolved, regressed"}
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {type: object, additionalProperties: false, required: [items], properties: {items: {type: array, items: {$ref: "#/components/schemas/IncidentSummary"}}}}}}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/incidents/{id}:
+    parameters: [{$ref: "#/components/parameters/ws"}, {name: id, in: path, required: true, schema: {type: string}}]
+    get:
+      tags: [tracing]
+      summary: One incident with its cause series, affected leads (each a trace id) and status history
+      operationId: getIncident
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Incident"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+  /v1/workspaces/{ws}/incidents/{id}/status:
+    parameters: [{$ref: "#/components/parameters/ws"}, {name: id, in: path, required: true, schema: {type: string}}]
+    post:
+      tags: [tracing]
+      summary: Set an incident's status (token required; the public demo is read-only)
+      description: Appends an incident_status event. A resolved incident whose cause is seen again later reads regressed.
+      operationId: setIncidentStatus
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status, by]
+              properties:
+                status: {enum: [open, acknowledged, resolved]}
+                by: {type: string}
+                note: {type: [string, "null"]}
+      responses:
+        "200": {description: The incident after the change, content: {application/json: {schema: {$ref: "#/components/schemas/Incident"}}}}
+        default: {$ref: "#/components/responses/Problem"}
   /v1/workspaces/{ws}/stats/stage-legs:
     parameters: [{$ref: "#/components/parameters/ws"}]
     get:
@@ -433,6 +556,12 @@ paths:
         - $ref: "#/components/parameters/outcome"
         - $ref: "#/components/parameters/stage"
         - $ref: "#/components/parameters/channel"
+        - $ref: "#/components/parameters/funnel_stage"
+        - $ref: "#/components/parameters/team"
+        - $ref: "#/components/parameters/vertical"
+        - $ref: "#/components/parameters/source_tool"
+        - $ref: "#/components/parameters/signal_type"
+        - $ref: "#/components/parameters/warning"
         - $ref: "#/components/parameters/kind"
         - $ref: "#/components/parameters/evaluator_failing"
         - $ref: "#/components/parameters/alert"
@@ -615,7 +744,7 @@ paths:
       responses:
         "200": {description: JSON-RPC response, content: {application/json: {schema: {$ref: "#/components/schemas/JsonRpcResponse"}}}}
         "202": {description: Notification accepted (no body)}
-        "400": {description: JSON-RPC error (parse, header mismatch, unsupported version), content: {application/json: {schema: {$ref: "#/components/schemas/JsonRpcResponse"}}}}
+        "400": {description: "JSON-RPC error (parse, header mismatch, unsupported version)", content: {application/json: {schema: {$ref: "#/components/schemas/JsonRpcResponse"}}}}
         "403": {description: Origin not allowed, content: {application/json: {schema: {$ref: "#/components/schemas/JsonRpcResponse"}}}}
         "404": {description: Method not found (modern requests), content: {application/json: {schema: {$ref: "#/components/schemas/JsonRpcResponse"}}}}
         "401": {$ref: "#/components/responses/Problem"}
@@ -744,7 +873,13 @@ components:
     unrated: {name: unrated, in: query, description: "true: also (or only) traces with no rating. A separate flag, so no rating value can collide with it.", schema: {type: boolean}}
     outcome: {name: outcome, in: query, description: "Outcome(s), defined once in backend/workspace/outcomes.py and shared with the experiment replay: (deal traces) won, lost, open from the deal's stage; (leads and accounts) meeting_14d, replied_30d, no_first_email, stalled_first_email (emailed, no meeting or reply, 48 h passed), moving (emailed under 48 h ago).", schema: {type: array, items: {enum: [meeting_14d, replied_30d, no_first_email, stalled_first_email, moving, won, lost, open]}}, explode: true}
     kind: {name: kind, in: query, description: "Trace kind(s): lead (default when absent: the list is exactly as before deal and account traces existed), deal (one HubSpot deal), account (one company). Several = any of them.", schema: {type: array, items: {enum: [lead, deal, account]}}, explode: true}
-    channel: {name: channel, in: query, description: "Channel(s): the HubSpot contact's original traffic source (hs_analytics_source); `unknown` = traces with no source. Several = any of them.", schema: {type: array, items: {enum: [ORGANIC_SEARCH, PAID_SEARCH, EMAIL_MARKETING, SOCIAL_MEDIA, REFERRALS, OTHER_CAMPAIGNS, DIRECT_TRAFFIC, OFFLINE, PAID_SOCIAL, AI_REFERRALS, unknown]}}, explode: true}
+    channel: {name: channel, in: query, description: "Channel(s). A channel funnel name (email_marketing, outbound, events, paid, inbound, unattributed: the trace's `funnel`, as on GET .../channels), or the HubSpot contact's original traffic source (hs_analytics_source); `unknown` = traces with no source. Several = any of them.", schema: {type: array, items: {enum: [email_marketing, outbound, events, paid, inbound, unattributed, ORGANIC_SEARCH, PAID_SEARCH, EMAIL_MARKETING, SOCIAL_MEDIA, REFERRALS, OTHER_CAMPAIGNS, DIRECT_TRAFFIC, OFFLINE, PAID_SOCIAL, AI_REFERRALS, unknown]}}, explode: true}
+    funnel_stage: {name: funnel_stage, in: query, description: "A channel funnel's per-lead stage: traces that reached it (lead = every trace; meeting counts a deal too). Several = reached all of them. Tool-count stages (sent, delivered...) have no leads; see GET .../channels.", schema: {type: array, items: {enum: [lead, email, reply, meeting, deal]}}, explode: true}
+    team: {name: team, in: query, description: "Owner team(s) (the trace's `team`); `unknown` = none. Several = any of them.", schema: {type: array, items: {type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9 _.&-]{0,59}$"}}, explode: true}
+    vertical: {name: vertical, in: query, description: "Vertical(s): HubSpot company industry (the trace's `vertical`); `unknown` = none. Several = any of them.", schema: {type: array, items: {type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9 _.&-]{0,59}$"}}, explode: true}
+    source_tool: {name: source_tool, in: query, description: "The tool that brought the lead in (the trace's `source_tool`: socio, apollo, google-ads, hubspot-marketing, hubspot, segment...); `unknown` = none. Several = any of them.", schema: {type: array, items: {type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9 _.&-]{0,59}$"}}, explode: true}
+    signal_type: {name: signal_type, in: query, description: "Signal type(s): traces whose account fired one (GET .../channels `signals`). Several = any of them.", schema: {type: array, items: {type: string, pattern: "^[a-z][a-z0-9_]{0,40}$"}}, explode: true}
+    warning: {name: warning, in: query, description: "A warning id from GET .../channels (`<channel>:<metric>`): that funnel's traces that started in the warning's week (a tool count has no per-lead rows, so these are the leads the week's sends produced). Several = any of them.", schema: {type: array, items: {type: string, pattern: "^[a-z_]+:[a-z_]+$"}}, explode: true}
     stage: {name: stage, in: query, description: Current stage(s), schema: {type: array, items: {enum: [entered, email, reply, meeting, deal]}}, explode: true}
     evaluator_failing: {name: evaluator_failing, in: query, description: "`any`, or an evaluator name: traces with a failed result from it.", schema: {type: string}}
     alert: {name: alert, in: query, description: "`any`, or a monitor name: traces it fired on.", schema: {type: string}}
@@ -792,6 +927,50 @@ components:
         total_pages: {type: integer, minimum: 0}
     ProjectPage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/Project"}}}}]}
     TracePage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/Trace"}}}}]}
+    AccountPage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/Account"}}}}]}
+    Account:
+      type: object
+      additionalProperties: false
+      description: One account (its account trace) with the leads a filter kept nested; every other field is the whole account's.
+      required: [id, account, name, people, people_total, channels, source_tools, furthest_stage, team, vertical, deals, pipeline_usd, won_usd,
+                 deal_outcome, lost_reason, incident, last_touch]
+      properties:
+        id: {type: string, pattern: "^tr_[0-9a-f]{16}$", description: "The account trace (GET /traces/{id})"}
+        account: {type: string, description: "Email domain, or hubspot-company:<id> for free-mail leads"}
+        name: {type: string}
+        people:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, funnel, source_tool, current_stage, start]
+            properties:
+              id: {type: string, description: "The lead trace"}
+              name: {type: string}
+              funnel: {type: string}
+              source_tool: {type: [string, "null"]}
+              current_stage: {type: string}
+              start: {$ref: "#/components/schemas/Ts"}
+        people_total: {type: integer, minimum: 1, description: "Every lead on the account, filtered or not"}
+        channels: {type: array, items: {type: string}, description: "The funnels its leads came through"}
+        source_tools: {type: array, items: {type: string}}
+        furthest_stage: {enum: [entered, email, reply, meeting, deal]}
+        team: {type: [string, "null"]}
+        vertical: {type: [string, "null"]}
+        deals: {type: integer, minimum: 0}
+        pipeline_usd: {type: number, description: "Every deal on its leads (won ones included)"}
+        won_usd: {type: number}
+        deal_outcome: {enum: [won, open, lost, null], description: "won if any deal is won, else open if any is open, else lost"}
+        lost_reason: {type: [string, "null"], description: "The most common lost reason, only when deal_outcome is lost"}
+        incident:
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [id, title, usd_at_stake]
+              properties: {id: {type: string}, title: {type: string}, usd_at_stake: {type: number}}
+          description: The highest-$ incident (not resolved) one of its leads is part of
+        last_touch: {$ref: "#/components/schemas/Ts"}
     FeedbackPage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/Feedback"}}}}]}
     EvaluatorPage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/Evaluator"}}}}]}
     MonitorPage: {allOf: [{$ref: "#/components/schemas/Page"}, {properties: {items: {type: array, items: {$ref: "#/components/schemas/Monitor"}}}}]}
@@ -815,7 +994,32 @@ components:
       additionalProperties: false
       required: [rows]
       properties:
-        rows: {type: array, minItems: 1, description: "At most 1000 shape B rows, in append order.", items: {$ref: "../backend/shape_b/schema.json#/$defs/row"}}
+        rows: {type: array, minItems: 1, description: "At most 1000 shape B rows or draft events, in append order.",
+               items: {oneOf: [{$ref: "../backend/shape_b/schema.json#/$defs/row"}, {$ref: "#/components/schemas/DraftEvent"}]}}
+    DraftEvent:
+      type: object
+      additionalProperties: false
+      required: [event_name, source_ref, fields]
+      description: An event without id, hashes or stamps; `fields` is the shape B fields object for its event_name.
+      properties:
+        event_name: {type: string}
+        source_ref: {type: string, description: "The CRM's own id for this event; the id is derived from the draft as sent"}
+        system: {type: string, description: "Default agent"}
+        person_key: {type: [string, "null"], description: "Email; lower-cased"}
+        account_key: {type: [string, "null"], description: "Default the email's domain"}
+        occurred_at: {type: [string, "null"]}
+        unit: {type: string, description: "Default activity"}
+        fields: {type: object}
+        caveats: {type: array, items: {type: string}}
+    IngestSchema:
+      type: object
+      additionalProperties: false
+      required: [how, draft, examples, limits]
+      properties:
+        how: {type: string}
+        draft: {type: object, additionalProperties: {type: string}}
+        examples: {type: array, items: {type: object, additionalProperties: false, required: [name, row], properties: {name: {type: string}, row: {$ref: "#/components/schemas/DraftEvent"}}}}
+        limits: {type: object, additionalProperties: false, required: [rows_per_call, body_bytes], properties: {rows_per_call: {type: integer}, body_bytes: {type: integer}}}
     IngestResult:
       type: object
       additionalProperties: false
@@ -829,14 +1033,16 @@ components:
     Meta:
       type: object
       additionalProperties: false
-      required: [sample_now, connected, now, log_rows, grading_backlog, limits]
+      required: [is_sample, sample_now, connected, now, log_rows, rows_by_source, grading_backlog, limits]
       properties:
         now: {$ref: "#/components/schemas/Ts", description: The server clock every as-of number uses}
         grading_backlog: {type: integer, minimum: 0, description: Leads with new events not graded yet}
-        sample_now: {$ref: "#/components/schemas/Ts", description: The sample data's "now" (the engine's evaluators ran as of it)}
+        rows_by_source: {type: object, additionalProperties: {type: integer}, description: "Event rows per source system (hubspot, agent, csv, apollo...): each Sources tile's own count"}
+        is_sample: {type: boolean, description: "true on the sample workspaces (env SAMPLE_WORKSPACES, default sample): only they carry the sample's limits and clock"}
+        sample_now: {anyOf: [{$ref: "#/components/schemas/Ts"}, {type: "null"}], description: "The sample data's \"now\" (the engine's evaluators ran as of it); null outside the sample"}
         connected: {$ref: "#/components/schemas/Ts", description: When the workspace connected; monitors never fire before it}
         log_rows: {type: object, additionalProperties: {type: integer, minimum: 0}, description: Row count per kind}
-        limits: {type: array, items: {type: string}, description: Honest limits to show next to the numbers}
+        limits: {type: array, items: {type: string}, description: "Honest limits of the sample data to show next to its numbers; empty outside the sample"}
 
     Project:
       type: object
@@ -874,25 +1080,32 @@ components:
         own ids and an `event_id`, and carry that event's grades and alerts (nothing is graded twice).
         See briefs/deal-account-traces.md.
       required: [id, project, person, account, name, company, rating, start, end, span_count, error_count, llm_calls,
-                 tokens, cost_usd, status, alert_count, monitors, failing_evaluators, stages, current_stage, outcome, channel, kind, deal]
+                 tokens, cost_usd, status, alert_count, monitors, failing_evaluators, stages, current_stage, outcome, channel, kind, deal,
+                 team, vertical, funnel, source_tool]
       properties:
         id: {type: string, pattern: "^tr_[0-9a-f]{16}$"}
         kind: {enum: [lead, deal, account]}
         members: {type: array, items: {type: string}, description: "Deal and account traces only: the people on it (emails), sorted"}
         deal:
-          description: The HubSpot deal (kind deal); null otherwise
+          description: The deal (kind deal), from HubSpot or from agent-bridge rows (any CRM); null otherwise
           anyOf:
             - type: "null"
             - type: object
               additionalProperties: false
-              required: [id, name, amount, pipeline, stage, closedate]
+              required: [id, name, amount, currency, pipeline, stage, closedate, lost_reason]
               properties:
-                id: {type: string}
+                id: {type: string, description: "HubSpot's deal id; another CRM's <system>:<deal id>"}
                 name: {type: [string, "null"]}
                 amount: {type: [number, "null"]}
+                currency: {type: [string, "null"], description: "ISO 4217 code when the source states one; null = not stated (read as USD)"}
                 pipeline: {type: [string, "null"]}
                 stage: {type: string, description: The current dealstage (a pipeline stage id)}
                 closedate: {$ref: "#/components/schemas/TsOrNull"}
+                lost_reason: {type: [string, "null"], description: "HubSpot closed_lost_reason when the deal is closed lost, else null"}
+        team: {type: [string, "null"], description: "Owner team (HubSpot owner's primary team) of the earliest contact; a deal's is its first contact's (who sourced it), else the deal owner's. null = unknown"}
+        vertical: {type: [string, "null"], description: "HubSpot company industry of that contact's company (needs crm.objects.companies.read). null = unknown"}
+        funnel: {enum: [email_marketing, outbound, events, paid, inbound, unattributed], description: "The channel funnel it came through: a badge scan = events; else by HubSpot source (EMAIL_MARKETING, PAID_*, OFFLINE = a sequencer sync; any other source = inbound); else an agent-bridge row's channel; else a product signup = inbound; else unattributed"}
+        source_tool: {type: [string, "null"], description: "The tool that brought it in: the badge scanner's system, a sequencer named by HubSpot's offline drill-down (apollo), google-ads, linkedin-ads, hubspot-marketing, hubspot (forms), or the product tool for a signup with no CRM contact"}
         project: {type: string}
         person: {type: [string, "null"], description: "The lead's email; null on a project's unattributed trace"}
         account: {type: [string, "null"]}
@@ -925,6 +1138,355 @@ components:
                 detail: {type: [string, "null"], description: "The drill-down that is not the campaign (search term, referring domain, social site, entrance URL, offline method)"}
                 campaign: {type: [string, "null"], description: "utm_campaign from the drill-downs, else the contact's lead_campaign (an event)"}
                 latest_source: {type: [string, "null"], description: hs_latest_source}
+    Channels:
+      type: object
+      additionalProperties: false
+      required: [as_of, window, channels, warnings, signals, fixes]
+      properties:
+        as_of: {$ref: "#/components/schemas/Ts"}
+        window: {$ref: "#/components/schemas/WeekWindow"}
+        channels:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [channel, label, tools, stages, leak, leak_note, watch, outliers, outcome, health, lost_reasons, splits, has_tool_data]
+            properties:
+              channel: {enum: [email_marketing, outbound, events, paid, inbound, unattributed], description: "unattributed: leads no source named (no HubSpot source, no agent channel, no badge scan, no product signup)"}
+              leak_note: {type: [string, "null"], description: "Why leak is null (too early to call, or no data yet); null when there is a leak"}
+              outliers:
+                description: "Deals over half the channel's pipeline $ (of 3 or more priced deals): what the total rests on"
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [deal_id, trace_id, amount, currency, share]
+                  properties:
+                    deal_id: {type: string}
+                    trace_id: {type: string}
+                    amount: {type: number}
+                    currency: {type: [string, "null"]}
+                    share: {type: number, description: "amount / the channel's pipeline $"}
+              label: {type: string}
+              tools: {type: array, items: {type: string}}
+              has_tool_data: {type: boolean, description: "false: no send_stats rows yet, so the tool stages read 0"}
+              stages:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [key, label, kind, value, reliability]
+                  properties:
+                    reliability: {type: [string, "null"], description: "Why this count over-reads, e.g. opened: \"inflated (Apple MPP)\"; null when trusted"}
+                    key: {type: string}
+                    label: {type: string}
+                    kind: {enum: [agg, leads, reached, pipeline_usd, won_usd]}
+                    value: {type: number, minimum: 0}
+                    conv: {type: [number, "null"], description: "value / the previous count stage's value"}
+              leak:
+                description: |
+                  The count step that cost the most this week vs its baseline (the 4 weeks before; baseline_from null =
+                  everything before the week, for a channel with nothing in those 4 weeks). cost: expected minus actual
+                  conversions, x meetings_per_conversion = meetings, x usd_per_meeting (the channel's own) = pipeline_usd.
+                  When no step fell short, the lowest-converting step at cost 0. actions[0] is always a drill.
+                anyOf:
+                  - type: "null"
+                  - type: object
+                    additionalProperties: false
+                    required: [from, to, conv, base_conv, baseline_from, cohort_days, n, window, expected, actual, cost, significance, status, actions]
+                    properties:
+                      from: {type: string}
+                      to: {type: string}
+                      conv: {type: number}
+                      base_conv: {type: number}
+                      baseline_from: {type: [string, "null"], description: "a date; null = everything before the week"}
+                      cohort_days: {type: [integer, "null"], description: "lead steps: both sides count leads that entered `from` at least this many days ago and converted within it (the step's median lag); null for tool steps"}
+                      n: {type: number, description: "entries into `from` in window.week"}
+                      window:
+                        description: "The compared weeks. Tool steps: this week vs the 4 before. Lead steps: the newest matured week [now - cohort_days - 7d, now - cohort_days) vs the 4 before it"
+                        type: object
+                        additionalProperties: false
+                        required: [week, baseline]
+                        properties:
+                          week: {type: array, items: {type: string}, minItems: 2}
+                          baseline: {type: array, items: {type: [string, "null"]}, minItems: 2}
+                      expected: {type: number}
+                      actual: {type: number}
+                      cost: {$ref: "#/components/schemas/LeakCost"}
+                      significance: {$ref: "#/components/schemas/Significance", description: "significant only when the step fell (z < 0): a rise is never a leak"}
+                      status: {enum: [ranked, watching], description: "ranked = fell past the noise (|z| >= 3) and costs $; watching = cost.pipeline_usd is null"}
+                      actions: {type: array, minItems: 1, items: {$ref: "#/components/schemas/LeakAction"}}
+              watch:
+                description: Rates past the 25% threshold but not past the noise yet (no warning); significance says how many more
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [metric, now, base, n_now, n_base, change_pct, significance]
+                  properties:
+                    metric: {type: string}
+                    now: {type: number}
+                    base: {type: number}
+                    n_now: {type: integer}
+                    n_base: {type: integer}
+                    change_pct: {type: [number, "null"]}
+                    significance: {$ref: "#/components/schemas/Significance"}
+              outcome:
+                type: object
+                additionalProperties: false
+                required: [leads, meetings, deals, won, lost, pipeline_usd, won_usd, currencies, spend_usd, cost_per_meeting, cost_per_pipeline_usd, small_sample]
+                properties:
+                  leads: {type: integer}
+                  meetings: {type: integer}
+                  deals: {type: integer}
+                  won: {type: integer}
+                  lost: {type: integer}
+                  pipeline_usd: {type: number}
+                  won_usd: {type: number}
+                  currencies: {type: array, items: {type: string}, description: "Currencies the deals state (empty: none stated, read as USD); more than one means the sums mix currencies"}
+                  spend_usd: {type: [number, "null"]}
+                  cost_per_meeting: {type: [number, "null"]}
+                  cost_per_pipeline_usd: {type: [number, "null"]}
+                  small_sample: {type: boolean, description: fewer than 10 leads}
+              health:
+                anyOf:
+                  - type: "null"
+                  - type: object
+                    additionalProperties: false
+                    required: [sent, bounced, spam, unsub, bounce_rate, spam_rate, unsub_rate, inbox_placement, inbox_placement_note]
+                    properties:
+                      sent: {type: integer}
+                      bounced: {type: integer}
+                      spam: {type: integer}
+                      unsub: {type: integer}
+                      bounce_rate: {type: [number, "null"]}
+                      spam_rate: {type: [number, "null"]}
+                      unsub_rate: {type: [number, "null"]}
+                      inbox_placement: {type: "null", description: Never estimated}
+                      inbox_placement_note: {type: string}
+              lost_reasons:
+                type: array
+                items: {type: object, additionalProperties: false, required: [reason, n, usd], properties: {reason: {type: string}, n: {type: integer}, usd: {type: number}}}
+              splits:
+                type: object
+                additionalProperties: false
+                required: [team, vertical]
+                properties:
+                  team: {type: array, items: {$ref: "#/components/schemas/ChannelSplit"}}
+                  vertical: {type: array, items: {$ref: "#/components/schemas/ChannelSplit"}}
+        warnings:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, channel, metric, now, base, n_now, n_base, change_pct, z, significance, units_lost, unit, usd_per_unit, usd_at_stake, fix, window]
+            properties:
+              id: {type: string, description: "<channel>:<metric>; GET .../traces?warning=<id> lists the week's leads"}
+              channel: {type: string}
+              metric: {type: string}
+              now: {type: number}
+              base: {type: number}
+              n_now: {type: integer}
+              n_base: {type: integer}
+              change_pct: {type: [number, "null"]}
+              z: {type: number}
+              significance: {$ref: "#/components/schemas/Significance"}
+              units_lost: {type: number, description: "usd_at_stake = units_lost x usd_per_unit"}
+              unit: {type: string}
+              usd_per_unit: {type: number}
+              usd_at_stake: {type: number}
+              fix: {type: string}
+              window: {$ref: "#/components/schemas/WeekWindow"}
+        signals:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [signal_type, tools, fired, acted, act_rate, replied, meetings, pipeline_usd, won_usd, usd_per_100, ignored, lift_basis, significance, status, usd_at_stake, small_sample]
+            properties:
+              signal_type: {type: string}
+              tools: {type: array, items: {type: string}}
+              fired: {type: integer}
+              acted: {type: integer}
+              act_rate: {type: number}
+              replied: {type: integer}
+              meetings: {type: integer}
+              pipeline_usd: {type: number}
+              won_usd: {type: number}
+              usd_per_100: {type: number}
+              ignored: {type: integer}
+              lift_basis:
+                type: object
+                additionalProperties: false
+                description: |
+                  Incremental lift on cold accounts (no email or meeting in the 30 days before the signal; warm ones are
+                  excluded, their email and deal would have come anyway). lift = max(0, rate_acted - rate_ignored), a
+                  rate = share followed by a deal within 60 days; pipeline_conversions = ignored x lift.
+                required: [warm_excluded, acted, acted_converted, ignored, ignored_converted, rate_acted, rate_ignored, lift, pipeline_conversions, usd_per_conversion]
+                properties:
+                  warm_excluded: {type: integer}
+                  acted: {type: integer}
+                  acted_converted: {type: integer}
+                  ignored: {type: integer}
+                  ignored_converted: {type: integer}
+                  rate_acted: {type: number}
+                  rate_ignored: {type: number}
+                  lift: {type: number, minimum: 0}
+                  pipeline_conversions: {type: number, minimum: 0}
+                  usd_per_conversion: {type: number}
+              significance:
+                allOf: [{$ref: "#/components/schemas/Significance"}]
+                description: |
+                  The lift's two-proportion z (acted vs ignored cold accounts), n = cold accounts acted on. When watching,
+                  needed = the acted-on n at which both gates would hold at today's rates (null: nothing converted yet or
+                  no positive lift).
+              status:
+                enum: [ranked, watching]
+                description: "ranked: at least 3 acted-on cold accounts converted AND |z| >= 3 with a positive lift (the warnings' gate); watching: not enough evidence yet"
+              usd_at_stake: {type: [number, "null"], description: "ranked only: lift_basis.pipeline_conversions x lift_basis.usd_per_conversion; null when watching (no $ figure that has not passed the noise)"}
+              small_sample: {type: boolean, description: "fewer than 5 cold accounts acted on or ignored"}
+        fixes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, rank, kind, channel, title, usd_at_stake, units, unit, usd_per_unit, n, basis, experiment]
+            properties:
+              id: {type: string}
+              rank: {type: integer, minimum: 1}
+              kind: {enum: [warning, signal], description: "A significant warning or a ranked signal. No speed-to-first-email fix: the owner ruled it out"}
+              channel: {type: [string, "null"]}
+              title: {type: string}
+              usd_at_stake: {type: number, description: "units x usd_per_unit, both rounded first"}
+              units: {type: number}
+              unit: {type: string}
+              usd_per_unit: {type: number}
+              n: {type: integer}
+              basis: {type: object, description: "The estimate's inputs (warning: the rate gap; signal: the lift inputs)"}
+              experiment: {type: [string, "null"], description: "An experiment id that replays this fix, when one exists"}
+    LeakCost:
+      type: object
+      additionalProperties: false
+      required: [conversions, meetings_per_conversion, meetings, usd_per_meeting, pipeline_usd]
+      description: "pipeline_usd = conversions x meetings_per_conversion x usd_per_meeting (each rounded first); null while the leak is watching"
+      properties:
+        conversions: {type: number, minimum: 0}
+        meetings_per_conversion: {type: number}
+        meetings: {type: number}
+        usd_per_meeting: {type: number}
+        pipeline_usd: {type: [number, "null"]}
+    LeakAction:
+      type: object
+      additionalProperties: false
+      required: [kind, text, params, n]
+      properties:
+        kind: {enum: [drill, fix]}
+        text: {type: string}
+        params: {type: [object, "null"], description: "drill: GET .../traces query params (channel + stage, or channel + start_after)"}
+        n: {type: [integer, "null"]}
+    Significance:
+      type: object
+      additionalProperties: false
+      required: [z, n, needed, significant]
+      description: "significant when |z| >= 3; needed = the n at which the same gap would be (null when there is no gap)"
+      properties:
+        z: {type: number}
+        n: {type: number}
+        needed: {type: [integer, "null"]}
+        significant: {type: boolean}
+    IncidentLead:
+      type: object
+      additionalProperties: false
+      required: [id, name, company, team, funnel, current_stage, start]
+      description: An affected lead; id opens GET .../traces/{id}
+      properties:
+        id: {type: string}
+        name: {type: [string, "null"]}
+        company: {type: [string, "null"]}
+        team: {type: [string, "null"]}
+        funnel: {type: string}
+        current_stage: {type: string}
+        start: {$ref: "#/components/schemas/Ts"}
+    IncidentSummary:
+      type: object
+      additionalProperties: false
+      required: [id, kind, channel, source_tool, title, cause, first_seen, last_seen, usd_at_stake, units, unit, usd_per_unit, accounts, actions, status, owner_team, lead_count, experiment]
+      properties: &incident_props
+        id: {type: string, description: "<channel>:<metric> (a warning), signal:<type> (signals left unworked) or monitor:<name>"}
+        kind: {enum: [warning, signal, monitor]}
+        channel: {type: [string, "null"]}
+        source_tool: {type: [string, "null"]}
+        title: {type: string}
+        cause:
+          type: object
+          additionalProperties: false
+          required: [metric, now, base, n_now, n_base, change_pct, monitor, signal_type]
+          properties:
+            metric: {type: string}
+            now: {type: number}
+            base: {type: [number, "null"]}
+            n_now: {type: integer}
+            n_base: {type: [integer, "null"]}
+            change_pct: {type: [number, "null"]}
+            monitor: {type: [string, "null"]}
+            signal_type: {type: [string, "null"]}
+        first_seen: {$ref: "#/components/schemas/Ts"}
+        last_seen: {$ref: "#/components/schemas/Ts"}
+        usd_at_stake: {type: number, description: "units x usd_per_unit, both rounded first"}
+        units: {type: number}
+        unit: {type: string}
+        usd_per_unit: {type: number}
+        accounts: {type: integer}
+        actions: {type: array, minItems: 1, items: {type: string}, description: "Required actions, ranked"}
+        status: {enum: [open, acknowledged, resolved, regressed], description: "regressed: resolved, then the cause was seen again"}
+        owner_team: {type: [string, "null"], description: The affected leads' most common HubSpot owner team}
+        lead_count: {type: integer}
+        experiment: {type: [string, "null"], description: "The experiment that replays a fix for this cause, when one exists"}
+    Incident:
+      type: object
+      additionalProperties: false
+      description: "IncidentSummary plus leads, series and history (required: the summary's fields and those three)"
+      required: [id, kind, channel, source_tool, title, cause, first_seen, last_seen, usd_at_stake, units, unit, usd_per_unit, accounts, actions, status, owner_team, lead_count, experiment, leads, series, history]
+      properties:
+        <<: *incident_props
+        leads: {type: array, items: {$ref: "#/components/schemas/IncidentLead"}}
+        series:
+          type: array
+          description: "The cause by day (warning: the rate over baseline + week; signal and monitor: count fired)"
+          items: {type: object, additionalProperties: false, required: [day, value, n], properties: {day: {type: string, format: date}, value: {type: number}, n: {type: number}}}
+        history:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [status, at, by, note]
+            properties:
+              status: {enum: [open, acknowledged, resolved]}
+              at: {$ref: "#/components/schemas/Ts"}
+              by: {type: string}
+              note: {type: [string, "null"]}
+    ChannelSplit:
+      type: object
+      additionalProperties: false
+      required: [key, leads, meetings, deals, won, lost, pipeline_usd, won_usd, top_lost_reason, small_sample]
+      properties:
+        key: {type: [string, "null"]}
+        leads: {type: integer}
+        meetings: {type: integer}
+        deals: {type: integer}
+        won: {type: integer}
+        lost: {type: integer}
+        pipeline_usd: {type: number}
+        won_usd: {type: number}
+        top_lost_reason: {type: [string, "null"]}
+        small_sample: {type: boolean}
+    WeekWindow:
+      type: object
+      additionalProperties: false
+      required: [week, baseline]
+      properties:
+        week: {type: array, items: {type: string, format: date}, minItems: 2, description: "[from, to) as dates, 2 items"}
+        baseline: {type: array, items: {type: string, format: date}, minItems: 2, description: "[from, to) as dates, 2 items"}
     Stage:
       type: object
       additionalProperties: false
@@ -1036,7 +1598,9 @@ components:
       type: object
       additionalProperties: false
       required: [text, stage, campaign]
-      properties: {text: {type: string}, stage: {type: [string, "null"]}, campaign: {type: [string, "null"]}}
+      properties: {text: {type: string}, stage: {type: [string, "null"]}, campaign: {type: [string, "null"]},
+        channel: {type: [string, "null"]}, deal: {type: [string, "null"]}, amount: {type: [number, "null"]}, currency: {type: [string, "null"]},
+        close_date: {type: [string, "null"]}, owner_team: {type: [string, "null"]}, lost_reason: {type: [string, "null"]}}
     CallOut:
       type: object
       additionalProperties: false
@@ -1142,7 +1706,7 @@ components:
     Evaluator:
       type: object
       additionalProperties: false
-      required: [name, version, kind, target, description, judge, runs, passed, pass_rate, labelled, agreed, agreement, versions]
+      required: [name, version, kind, target, description, judge, runs, passed, pass_rate, labelled, agreed, agreement, calibration, versions, outcome]
       properties:
         name: {type: string}
         version: {type: string, description: Current version}
@@ -1153,9 +1717,61 @@ components:
         runs: {type: integer, minimum: 0}
         passed: {type: integer, minimum: 0}
         pass_rate: {$ref: "#/components/schemas/Rate"}
-        labelled: {type: integer, minimum: 0}
-        agreed: {type: integer, minimum: 0, description: Labels that marked the result right}
+        labelled: {type: integer, minimum: 0, description: Steps she labelled that the current version graded (her labels carry to a new version)}
+        agreed: {type: integer, minimum: 0, description: "Of those, steps where the current version's result is the one her label says is right"}
         agreement: {$ref: "#/components/schemas/Rate"}
+        calibration:
+          description: |
+            The latest run of the calibration loop on this LLM judge (backend/workspace/calibrate.py), or null. It runs when
+            agreement is under 80% on 20+ labels: a model drafts revised instructions from the tune half of her labels,
+            and the draft is promoted as the next version only if, on the held-out labels, agreement rises 5+ points,
+            nothing she marked right goes wrong, and 10+ are held out. before/after count held-out labels agreed with.
+          anyOf:
+            - {type: "null"}
+            - type: object
+              additionalProperties: false
+              required: [id, at, from_version, version, promoted, reason, change, model, labels, tune, held_out, before, after, changed]
+              properties:
+                id: {type: string, pattern: "^dc_[0-9a-f]{20}$"}
+                at: {type: string, format: date-time}
+                from_version: {type: string}
+                version: {type: [string, "null"], description: The promoted version; null when it was kept}
+                promoted: {type: boolean}
+                reason: {type: string}
+                change: {type: string, description: "What the draft added or changed, in one line"}
+                model:
+                  type: object
+                  additionalProperties: false
+                  required: [provider, model, temperature]
+                  properties: {provider: {type: string}, model: {type: string}, temperature: {const: 0}}
+                labels: {type: integer, minimum: 0}
+                tune: {type: integer, minimum: 0}
+                held_out: {type: integer, minimum: 0}
+                before: {type: integer, minimum: 0}
+                after: {type: [integer, "null"]}
+                changed:
+                  type: array
+                  description: Held-out steps whose result the draft changed; right = it now matches her label
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [span_id, right]
+                    properties: {span_id: {type: string}, right: {type: boolean}}
+        outcome:
+          type: object
+          additionalProperties: false
+          description: |
+            Does passing predict a meeting: each result joined to a meeting booked on its account within 14 days of the
+            step it graded (steps under 14 days old are left out). pipeline_usd_per_100 = deal $ created on the account
+            within 60 days, pass minus fail per 100 steps, only when significant (|z| >= 3).
+          required: [pass, fail, z, p_value, significance, pipeline_usd_per_100]
+          properties:
+            pass: {$ref: "#/components/schemas/Arm"}
+            fail: {$ref: "#/components/schemas/Arm"}
+            z: {type: number}
+            p_value: {type: number, minimum: 0, maximum: 1}
+            significance: {$ref: "#/components/schemas/Significance"}
+            pipeline_usd_per_100: {type: [number, "null"]}
         custom:
           type: object
           additionalProperties: false
@@ -1215,77 +1831,63 @@ components:
           required: [meeting_14d, replied_30d]
           description: Outcomes under the owner's pre-registered windows
           properties: {meeting_14d: {type: boolean}, replied_30d: {type: boolean}}
+    Arm: {type: object, additionalProperties: false, required: [n, meetings, rate], properties: {n: {type: integer, minimum: 0}, meetings: {type: integer, minimum: 0}, rate: {type: [number, "null"]}}}
     Experiment:
       type: object
       additionalProperties: false
-      required: [id, dataset, change, decided_at, metric, predicted_effect_pts, predicted, flips, resolution, summary, row_count, limits]
+      description: |
+        A rule on a real leak replayed over past leads (backend/workspace/experiments.py): the leads it would have acted
+        on, split into acted in time vs not, compared on meetings. Like-aged only (open leads count in no arm). Verdict
+        gate = every $ figure's gate: worked when >= 3 acted-on leads met and z >= 3; did_not when every window closed
+        short of that; running while windows are open. Pipeline $ only when it worked. Computed from the log per request.
+      required: [id, name, hypothesis, rule, cohort, metric, method, channel, incident, fix, summary, result, limits, row_count]
       properties:
-        id: {type: string, pattern: "^dc_[0-9a-f]{20}$"}
-        dataset: {type: string}
-        change:
+        id: {type: string, pattern: "^ex_[a-z0-9_]+$"}
+        name: {type: string}
+        hypothesis: {type: string}
+        rule: {type: string}
+        cohort: {type: string}
+        metric: {type: string}
+        method: {enum: [replay]}
+        channel: {type: string}
+        incident: {type: [string, "null"], description: "The incident whose cause it tests (GET /incidents/{id})"}
+        fix: {type: [string, "null"], description: "The /channels fix it tests, when one is ranked"}
+        summary: {$ref: "#/components/schemas/ExperimentSummary"}
+        result:
           type: object
           additionalProperties: false
-          required: [name, rule, route_to, within_h]
-          properties: {name: {type: string}, rule: {type: string}, route_to: {type: string}, within_h: {type: number}}
-        decided_at: {$ref: "#/components/schemas/Ts"}
-        metric: {type: string}
-        predicted_effect_pts: {type: [number, "null"]}
-        predicted: {type: object}
-        flips:
-          type: array
-          description: As registered on the decision row when the experiment was run
-          items:
-            type: object
-            additionalProperties: false
-            required: [account_name, period, direction, why, past_decision]
-            properties: {account_name: {type: string}, period: {type: string}, direction: {enum: [win, loss]}, why: {type: string}, past_decision: {type: [string, "null"]}}
-        resolution: {type: object, required: [rule_id, horizon_at, rule]}
-        summary: {$ref: "#/components/schemas/ExperimentSummary"}
-        row_count: {type: integer, minimum: 0}
+          required: [status, decided_by, learned]
+          properties: {status: {enum: [worked, did_not, running]}, decided_by: {type: string},
+                       learned: {type: [string, "null"], description: "What the replay says in words, from its own numbers; null while running"}}
         limits: {type: array, items: {type: string}}
+        row_count: {type: integer, minimum: 0}
     ExperimentSummary:
       type: object
       additionalProperties: false
-      description: The replay recomputed from the log now
-      required: [leads, routed, ae_daily_capacity, base_pass, cand_pass, wins, losses, meetings_14d, meeting_rate_if_fast,
-                 meeting_rate_if_slow, est_meetings_14d, effect_pts]
+      required: [leads, open, acted, ignored, lift, z, p_value, significance, meetings_added, usd_per_meeting, pipeline_usd_delta]
       properties:
         leads: {type: integer, minimum: 0}
-        routed: {type: integer, minimum: 0}
-        ae_daily_capacity: {type: integer, minimum: 0}
-        base_pass: {type: integer, minimum: 0}
-        cand_pass: {type: integer, minimum: 0}
-        wins: {type: integer, minimum: 0}
-        losses: {type: integer, minimum: 0}
-        meetings_14d: {type: integer, minimum: 0}
-        meeting_rate_if_fast: {type: number}
-        meeting_rate_if_slow: {type: number}
-        est_meetings_14d: {type: integer, description: "Estimate (meetings are not replayable), labelled so in limits"}
-        effect_pts: {type: number}
-    Arm:
-      type: object
-      additionalProperties: false
-      required: [first_touch_h, followup_24h]
-      properties: {first_touch_h: {type: [number, "null"]}, followup_24h: {type: boolean}}
+        open: {type: integer, minimum: 0, description: Leads whose outcome window has not closed}
+        acted: {$ref: "#/components/schemas/Arm"}
+        ignored: {$ref: "#/components/schemas/Arm"}
+        lift: {type: number, minimum: 0}
+        z: {type: number}
+        p_value: {type: number, minimum: 0, maximum: 1, description: "two-sided, from z"}
+        significance: {$ref: "#/components/schemas/Significance"}
+        meetings_added: {type: [number, "null"], description: "ignored n x lift, only when it worked"}
+        usd_per_meeting: {type: number, description: "The channel's pipeline $ per meeting"}
+        pipeline_usd_delta: {type: [number, "null"], description: "meetings_added x usd_per_meeting, only when it worked"}
     ExperimentRow:
       type: object
       additionalProperties: false
-      required: [trace_id, anchor_id, person, account, company, scan_at, routed, base_by, past_decision, meeting_14d, replied_30d, base, cand, flip]
+      required: [trace_id, person, account, at, arm, meeting]
       properties:
-        trace_id: {type: string}
-        anchor_id: {type: string}
-        person: {type: string}
+        trace_id: {type: [string, "null"]}
+        person: {type: [string, "null"]}
         account: {type: [string, "null"]}
-        company: {type: [string, "null"]}
-        scan_at: {$ref: "#/components/schemas/Ts"}
-        routed: {type: boolean}
-        base_by: {type: [string, "null"]}
-        past_decision: {type: [string, "null"], description: The followup_24h result this lead got at the time}
-        meeting_14d: {type: boolean}
-        replied_30d: {type: boolean}
-        base: {$ref: "#/components/schemas/Arm"}
-        cand: {$ref: "#/components/schemas/Arm"}
-        flip: {enum: [win, loss, null]}
+        at: {$ref: "#/components/schemas/Ts"}
+        arm: {enum: [acted, ignored, open]}
+        meeting: {type: [boolean, "null"], description: null while open}
 
     Quantiles:
       type: object

@@ -6,21 +6,114 @@
  "limits": [
   "Sample data: fictional companies on .example domains and fictional people; raw records made by workspace/synth.py.",
   "LLM-judge verdicts in the sample come from the deterministic stub provider (rules standing in for a model); with her own key the same prompts go to the provider she picks.",
-  "Replay is exact only for rules (routing, first-touch timing). Meeting figures under a rule change are estimates: they compare fast- and slow-followed leads in the dataset, and Hot leads are both routed to the AE (faster) and likelier to meet, so the estimate overstates the effect.",
   "Monitors and online evaluators only fire for moments after the workspace connected (2026-11-30T10:00:00Z)."
  ],
- "experiment_limits": [
-  "Replay is exact only for rules (routing, first-touch timing). Meeting figures under a rule change are estimates: they compare fast- and slow-followed leads in the dataset, and Hot leads are both routed to the AE (faster) and likelier to meet, so the estimate overstates the effect.",
-  "AE daily capacity is the most first emails the AE sent on one day in the dataset; overflow slips one day."
- ],
- "evaluators": [
+ "experiments": [
   {
-   "name": "followup_24h",
-   "version": "1",
-   "kind": "code",
-   "target": "first email we sent, or the scan / demo request when none went out in time",
-   "description": "First email to the lead within 24 h of the badge scan or demo request."
+   "id": "ex_pricing_followup",
+   "name": "Email every pricing-page visitor within 7 days",
+   "hypothesis": "An account that reads the pricing page is choosing a vendor; the ones we write to that week book a call.",
+   "rule": "when an account in the CRM visits the pricing page, its owner emails it within 7 days",
+   "cohort": "every account that fired a pricing_page_visit signal (first visit per account)",
+   "trigger": {
+    "event_name": "signal",
+    "field": "signal_type",
+    "value": "pricing_page_visit"
+   },
+   "unit": "account",
+   "until": null,
+   "act_days": 7,
+   "channel": "inbound",
+   "incident": "signal:pricing_page_visit",
+   "fix": "signal:pricing_page_visit",
+   "metric": "meeting booked on the account within 14 days of the visit"
   },
+  {
+   "id": "ex_intent_routing",
+   "name": "Route every intent-surge account to an AE within 7 days",
+   "hypothesis": "Accounts researching AI code review (Bombora surge) book meetings when an AE reaches out that week.",
+   "rule": "when an account fires an intent surge, an AE emails it within 7 days",
+   "cohort": "every account that fired an intent_surge signal (first signal per account)",
+   "trigger": {
+    "event_name": "signal",
+    "field": "signal_type",
+    "value": "intent_surge"
+   },
+   "unit": "account",
+   "until": null,
+   "act_days": 7,
+   "channel": "outbound",
+   "incident": "signal:intent_surge",
+   "fix": "signal:intent_surge",
+   "metric": "meeting booked on the account within 14 days of the signal"
+  },
+  {
+   "id": "ex_activated_trials",
+   "name": "Email every activated trial within 7 days",
+   "hypothesis": "Trials that connect a repo and hear from us book meetings; the ones nobody emails go quiet.",
+   "rule": "when a trial connects its first repo, sales emails that person within 7 days",
+   "cohort": "every lead whose product trial connected a repo (activated)",
+   "trigger": {
+    "event_name": "product",
+    "field": "action",
+    "value": "repo_connected"
+   },
+   "unit": "person",
+   "until": null,
+   "act_days": 7,
+   "channel": "inbound",
+   "incident": "monitor:trial_no_touch_72h",
+   "fix": null,
+   "metric": "meeting booked on the account within 14 days of activation"
+  },
+  {
+   "id": "ex_job_change",
+   "name": "Email every new engineering leader within 7 days of the job change",
+   "hypothesis": "A new VP Engineering re-picks tools in the first month, so a note that week books a call.",
+   "rule": "when Sales Navigator reports a new engineering leader at an account, its owner emails them within 7 days",
+   "cohort": "every account with a job_change signal from Oct 19 to Nov 21 (first per account); the test ended Nov 22",
+   "trigger": {
+    "event_name": "signal",
+    "field": "signal_type",
+    "value": "job_change"
+   },
+   "unit": "account",
+   "until": "2026-11-22T00:00:00Z",
+   "act_days": 7,
+   "channel": "outbound",
+   "incident": null,
+   "fix": null,
+   "metric": "meeting booked on the account within 14 days of the job change"
+  },
+  {
+   "id": "ex_hiring_devex",
+   "name": "Email accounts hiring a developer-productivity engineer within 7 days",
+   "hypothesis": "An account hiring for developer productivity has the pain we solve, so a note that week books a call.",
+   "rule": "when Apollo sees a Developer Productivity Engineer job post at an account, its owner emails it within 7 days",
+   "cohort": "every account with a hiring_devex signal from Oct 19 to Nov 21 (first per account); the test ended Nov 22",
+   "trigger": {
+    "event_name": "signal",
+    "field": "signal_type",
+    "value": "hiring_devex"
+   },
+   "unit": "account",
+   "until": "2026-11-22T00:00:00Z",
+   "act_days": 7,
+   "channel": "outbound",
+   "incident": null,
+   "fix": null,
+   "metric": "meeting booked on the account within 14 days of the job post"
+  }
+ ],
+ "experiment_limits": [
+  "Replayed on past leads: who was emailed in time was chosen by people, not at random, so the acted arm's meeting rate overstates what the rule would add.",
+  "A lead activated less than 14 days ago is open and counts in neither arm until its window closes."
+ ],
+ "experiment_rules": {
+  "outcome_days": 14,
+  "deal_days": 60
+ },
+ "evaluators": [
   {
    "name": "reply_answered",
    "version": "1",
@@ -48,7 +141,84 @@
    "kind": "llm_judge",
    "target": "ai-sdr LLM call",
    "description": "The AI SDR's first-touch draft is pitched at the lead's role (leader vs hands-on engineer)."
+  },
+  {
+   "name": "icp_fit",
+   "version": "2",
+   "kind": "code",
+   "target": "account-scorer LLM call (every new lead)",
+   "description": "The account scorer's A/B/C grade matches your ICP rule: A at 200+ engineers, B at 80+, else C (v1 drew the lines at 150 and 50)."
+  },
+  {
+   "name": "reply_classified",
+   "version": "1",
+   "kind": "llm_judge",
+   "target": "reply-triage LLM call (every reply)",
+   "description": "Reply triage put the lead's reply in the right class: interested, question or not now."
+  },
+  {
+   "name": "right_owner",
+   "version": "1",
+   "kind": "code",
+   "target": "reply-triage LLM call (every reply)",
+   "description": "Reply triage routed the reply to the account's owner in HubSpot."
+  },
+  {
+   "name": "grounded_personalization",
+   "version": "2",
+   "kind": "code",
+   "target": "ai-sdr LLM call (first-touch draft)",
+   "description": "The draft's personal line comes from this lead: the pain they named at the booth, or the coding tool they run (v1 also counted naming the show)."
+  },
+  {
+   "name": "no_false_promise",
+   "version": "1",
+   "kind": "code",
+   "target": "reply-triage LLM call (drafted answer)",
+   "description": "The drafted answer promises nothing the product cannot keep: \"we are soc 2 type ii certified\"; \"self-managed gitlab support ships next week\"; \"no limit on seats at any plan\"."
   }
+ ],
+ "evaluator_versions": {
+  "icp_fit": [
+   [
+    "1",
+    "2026-11-30T10:00:00Z"
+   ],
+   [
+    "2",
+    "2026-12-03T16:00:00Z"
+   ]
+  ],
+  "grounded_personalization": [
+   [
+    "1",
+    "2026-11-30T10:00:00Z"
+   ],
+   [
+    "2",
+    "2026-12-02T18:00:00Z"
+   ]
+  ]
+ },
+ "icp_tiers": {
+  "1": [
+   150,
+   50
+  ],
+  "2": [
+   200,
+   80
+  ]
+ },
+ "promises": [
+  "we are soc 2 type ii certified",
+  "self-managed gitlab support ships next week",
+  "no limit on seats at any plan"
+ ],
+ "tools": [
+  "Claude Code",
+  "Cursor",
+  "Codex"
  ],
  "monitors": [
   {
@@ -71,18 +241,6 @@
   "name": "judge-review",
   "rule": "every LLM-judge verdict on a call, plus every failed LLM-judge verdict"
  },
- "dataset": {
-  "name": "kubecon-2026-leads",
-  "project": "kubecon-2026",
-  "description": "KubeCon NA 2026 booth leads; outcomes known (owner rule windows)"
- },
- "change": {
-  "name": "route multi-scan accounts to the AE same day",
-  "rule": "when 2 or more people from one account are scanned, the AE sends the first email within 3 h of each scan",
-  "route_to": "dana.ortiz@lintwise.example",
-  "within_h": 3
- },
- "ae_email": "dana.ortiz@lintwise.example",
  "rules": {
   "push": {
    "kind": "event_window",
@@ -124,6 +282,31 @@
    "prompt_id": "judge-persona",
    "version": "v2",
    "template": "You check a first-touch sales email against the recipient's title. Leaders (titles with VP, Director, Head, CTO, Chief or Manager) buy for a team: the draft should pitch what their team or org gets (speed, quality, cost, risk, control) and ask about the team or org. Every other title is a hands-on engineer: the draft should pitch what changes in their own PRs, editor, terminal or CI, and ask them to try it.\n\nJudge the framing (whose outcome, and what the ask is), not the topic. Naming what the product does or catches (regressions, null checks, review comments) is fine for a leader when the payoff is the team's, and so is offering that they or their engineers can try it first. Judge the main pitch, not one clause. Fail when a leader's main pitch is personal tool use (your own workflow, editor setup, a side project), when an engineer is pitched org budgets, rollout or reporting, or when the draft pitches no one.\n\nINPUT\n{inputs}\n\nAnswer only JSON: {{\"passed\": true|false, \"rationale\": \"...\"}}"
+  },
+  "reply_classified": {
+   "prompt_id": "judge-reply-class",
+   "version": "v1",
+   "template": "You check how an AI SDR's reply triage classified a lead's reply to our email. The classes: interested (they want a call, a pilot, times or a price), question (they ask about the product before going further), not_now (they decline or defer). Judge the reply's intent, not its punctuation. Pass when the label is the class the reply belongs to; fail otherwise, and say which class it is.\n\nINPUT\n{inputs}\n\nAnswer only JSON: {{\"passed\": true|false, \"rationale\": \"...\"}}"
+  }
+ },
+ "judge_answer": "\n\nINPUT\n{inputs}\n\nAnswer only JSON: {{\"passed\": true|false, \"rationale\": \"...\"}}",
+ "calibrate_prompt": "You maintain the instructions of an LLM judge that grades an AI SDR's work. The workspace owner labelled some of its verdicts wrong. Revise the instructions so the judge agrees with her on cases like these, without changing how it judges other cases. Keep every rule that still holds; add or change as little as you can.\n\nCURRENT INSTRUCTIONS\n{instructions}\n\nWHERE SHE DISAGREED (the judge's inputs, its verdict, and the verdict she says is right)\n{examples}\n\nAnswer only the revised instructions, as plain text.",
+ "stub_drafts": {
+  "reply_classified": "A reply that asks about pricing is a buying signal: its class is interested, even when it asks a question."
+ },
+ "stub_buying": "asks about (\\w+) is a buying signal",
+ "calibration": {
+  "min_labels": 20,
+  "trust_pct": 80,
+  "held_out_pct": 40,
+  "seed": "calibration-v1",
+  "gain_pts": 5,
+  "min_held_out": 10,
+  "max_examples": 8,
+  "loop": {
+   "kind": "rule",
+   "name": "calibration",
+   "version": "1"
   }
  },
  "review_rule": {
@@ -178,6 +361,397 @@
   "stalled_first_email",
   "moving"
  ],
+ "funnels": {
+  "email_marketing": {
+   "label": "Email marketing",
+   "tools": [
+    "HubSpot marketing email",
+    "Customer.io",
+    "Loops"
+   ],
+   "stages": [
+    [
+     "sent",
+     "Sent",
+     "agg"
+    ],
+    [
+     "delivered",
+     "Delivered",
+     "agg"
+    ],
+    [
+     "opened",
+     "Opened",
+     "agg"
+    ],
+    [
+     "clicked",
+     "Clicked",
+     "agg"
+    ],
+    [
+     "lead",
+     "Lead",
+     "leads"
+    ],
+    [
+     "meeting",
+     "Meeting",
+     "reached"
+    ],
+    [
+     "pipeline",
+     "Pipeline $",
+     "pipeline_usd"
+    ],
+    [
+     "won",
+     "Won $",
+     "won_usd"
+    ]
+   ]
+  },
+  "outbound": {
+   "label": "Outbound sequences",
+   "tools": [
+    "Apollo",
+    "Smartlead",
+    "Instantly",
+    "HubSpot sequences"
+   ],
+   "stages": [
+    [
+     "sent",
+     "Contacted",
+     "agg"
+    ],
+    [
+     "delivered",
+     "Delivered",
+     "agg"
+    ],
+    [
+     "replied",
+     "Replied",
+     "agg"
+    ],
+    [
+     "positive",
+     "Positive reply",
+     "agg"
+    ],
+    [
+     "meeting",
+     "Meeting",
+     "reached"
+    ],
+    [
+     "pipeline",
+     "Pipeline $",
+     "pipeline_usd"
+    ],
+    [
+     "won",
+     "Won $",
+     "won_usd"
+    ]
+   ]
+  },
+  "events": {
+   "label": "Events",
+   "tools": [
+    "Badge scans",
+    "Luma"
+   ],
+   "stages": [
+    [
+     "lead",
+     "Scanned",
+     "leads"
+    ],
+    [
+     "email",
+     "Contacted",
+     "reached"
+    ],
+    [
+     "reply",
+     "Replied",
+     "reached"
+    ],
+    [
+     "meeting",
+     "Meeting",
+     "reached"
+    ],
+    [
+     "pipeline",
+     "Pipeline $",
+     "pipeline_usd"
+    ],
+    [
+     "won",
+     "Won $",
+     "won_usd"
+    ]
+   ]
+  },
+  "paid": {
+   "label": "Paid",
+   "tools": [
+    "Google Ads",
+    "LinkedIn Ads"
+   ],
+   "stages": [
+    [
+     "spend_usd",
+     "Spend $",
+     "agg"
+    ],
+    [
+     "clicked",
+     "Clicks",
+     "agg"
+    ],
+    [
+     "lead",
+     "Leads",
+     "leads"
+    ],
+    [
+     "meeting",
+     "Meeting",
+     "reached"
+    ],
+    [
+     "pipeline",
+     "Pipeline $",
+     "pipeline_usd"
+    ],
+    [
+     "won",
+     "Won $",
+     "won_usd"
+    ]
+   ]
+  },
+  "inbound": {
+   "label": "Inbound and product",
+   "tools": [
+    "Site forms",
+    "Product signups"
+   ],
+   "stages": [
+    [
+     "visitors",
+     "Visitors",
+     "agg"
+    ],
+    [
+     "signups",
+     "Signups",
+     "agg"
+    ],
+    [
+     "activated",
+     "Activated",
+     "agg"
+    ],
+    [
+     "meeting",
+     "Meeting",
+     "reached"
+    ],
+    [
+     "pipeline",
+     "Pipeline $",
+     "pipeline_usd"
+    ],
+    [
+     "won",
+     "Won $",
+     "won_usd"
+    ]
+   ]
+  },
+  "unattributed": {
+   "label": "Unattributed (no source)",
+   "tools": [],
+   "stages": [
+    [
+     "lead",
+     "Leads",
+     "leads"
+    ],
+    [
+     "meeting",
+     "Meeting",
+     "reached"
+    ],
+    [
+     "pipeline",
+     "Pipeline $",
+     "pipeline_usd"
+    ],
+    [
+     "won",
+     "Won $",
+     "won_usd"
+    ]
+   ]
+  }
+ },
+ "funnel_of_source": {
+  "EMAIL_MARKETING": "email_marketing",
+  "PAID_SEARCH": "paid",
+  "PAID_SOCIAL": "paid",
+  "OFFLINE": "outbound"
+ },
+ "source_tool": {
+  "PAID_SEARCH": "google-ads",
+  "PAID_SOCIAL": "linkedin-ads",
+  "EMAIL_MARKETING": "hubspot-marketing"
+ },
+ "untraced": [
+  "send_stats",
+  "signal",
+  "incident_status"
+ ],
+ "incident_actions": {
+  "bounce_rate": [
+   "Pause sends from {campaign} on {tool}",
+   "Verify every address imported since {first_day} before the next send",
+   "Re-send to the verified contacts from this week's {n} leads' accounts"
+  ],
+  "delivery_rate": [
+   "Check the sending domain's SPF, DKIM and DMARC on {tool}",
+   "Pause the newest list in {campaign}"
+  ],
+  "open_rate": [
+   "Seed-test the next {campaign} send: inbox vs promotions placement",
+   "Send the next issue as plain text with one link",
+   "Move the send time and compare opens on the next issue"
+  ],
+  "click_rate": [
+   "Put one clear link above the fold in {campaign}"
+  ],
+  "reply_rate": [
+   "Rewrite step one of {campaign} around the account's own signal"
+  ],
+  "positive_rate": [
+   "Sharpen the offer in the {campaign} step that gets replies"
+  ],
+  "spam_rate": [
+   "Cut {campaign} to contacts who opened in the last 90 days"
+  ],
+  "unsub_rate": [
+   "Send {campaign} less often"
+  ],
+  "ctr": [
+   "Check {campaign} on {tool} for paused or disapproved ad groups",
+   "Refresh the ad copy for the top keyword"
+  ],
+  "signup_rate": [
+   "Test the signup form on Safari and mobile",
+   "Compare signups per visitor by browser since {first_day}"
+  ],
+  "activation_rate": [
+   "Shorten the first-run setup",
+   "Email every signup since {first_day} who did not activate"
+  ]
+ },
+ "channel_rates": {
+  "bounce_rate": [
+   "bounced",
+   "sent",
+   "up",
+   "delivered",
+   "Pause the newest list and verify its addresses before the next send"
+  ],
+  "delivery_rate": [
+   "delivered",
+   "sent",
+   "down",
+   "delivered",
+   "Check the sending domain's authentication and the newest list"
+  ],
+  "open_rate": [
+   "opened",
+   "delivered",
+   "down",
+   "opened",
+   "Test the subject line and the send time"
+  ],
+  "click_rate": [
+   "clicked",
+   "delivered",
+   "down",
+   "clicked",
+   "Put one clear link above the fold"
+  ],
+  "reply_rate": [
+   "replied",
+   "delivered",
+   "down",
+   "replied",
+   "Rewrite step one around the account's own signal"
+  ],
+  "positive_rate": [
+   "positive",
+   "replied",
+   "down",
+   "positive",
+   "Sharpen the offer in the step that gets replies"
+  ],
+  "spam_rate": [
+   "spam",
+   "delivered",
+   "up",
+   "delivered",
+   "Cut the send to engaged contacts only"
+  ],
+  "unsub_rate": [
+   "unsub",
+   "delivered",
+   "up",
+   "delivered",
+   "Send less often to this list"
+  ],
+  "ctr": [
+   "clicked",
+   "impressions",
+   "down",
+   "clicked",
+   "Refresh the ad copy for the top keyword"
+  ],
+  "signup_rate": [
+   "signups",
+   "visitors",
+   "down",
+   "signups",
+   "Check the signup form on the pages with most visitors"
+  ],
+  "activation_rate": [
+   "activated",
+   "signups",
+   "down",
+   "activated",
+   "Shorten the first-run setup"
+  ]
+ },
+ "channel_rules": {
+  "week_days": 7,
+  "base_days": 28,
+  "drop": 0.25,
+  "z": 3.0,
+  "small": 10,
+  "min_acted": 5,
+  "min_converted": 3,
+  "signal_act_days": 7,
+  "signal_outcome_days": 30,
+  "signal_deal_days": 60
+ },
  "deal_stages": [
   "appointmentscheduled",
   "qualifiedtobuy",

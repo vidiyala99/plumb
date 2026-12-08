@@ -82,8 +82,14 @@ def r06(evs, now):  # Every booked meeting gets a call recording within 7 days.
     return None if t(m) + 168 * H > now else False
 
 
+def settled(evs, now):
+    """A whole-lead verdict is known once its newest row has been seen for the grading lag (10 min)."""
+    from common.canon import parse
+    return max(parse(e["observed_at"]) for e in evs) + 10 * H / 60 <= now
+
+
 def r07(evs, now):  # No Cold lead gets a meeting booked.
-    return not any(booked(e) for e in evs) if rating(evs) == "Cold" else None
+    return not any(booked(e) for e in evs) if rating(evs) == "Cold" and settled(evs, now) else None
 
 
 def r08(evs, now):  # Every Hot lead has a booth note.

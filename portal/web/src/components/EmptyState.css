@@ -1,0 +1,5 @@
+/* Empty state shared by every page with no data: an open dashed frame (nothing is there yet), one line, one action. */
+.empty-src { display: grid; gap: 10px; justify-items: start; padding: 24px 28px; border-radius: 14px; outline: 1.5px dashed #a9b6ae; outline-offset: -1.5px; }
+.empty-src h2 { font: var(--t-section); margin: 0; }
+.empty-src p { font: var(--t-body); color: var(--ink2); margin: 0; max-width: 62ch; }
+.empty-src .btn { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; margin-top: 4px; }

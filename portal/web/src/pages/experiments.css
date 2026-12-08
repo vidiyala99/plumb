@@ -1,0 +1,57 @@
+/* Experiments (pages/Experiments.tsx) on the shared Evaluators frame (evaluators.css). One row per test: the before/after
+   bars first, then a short title, the meetings it moved and one action; the "next" row dashed because it is not built. */
+.xp-tag { margin: 0; font: var(--t-meta); font-weight: 600; color: var(--ink2); display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.xp-tag.running, .xp-tag.worked { color: var(--met); }
+.xp-tag.did_not { color: var(--late); }
+.xp-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 4px 0 8px; font: var(--t-body); }
+.xp-kv dt { font: var(--t-meta); font-weight: 600; color: var(--ink2); padding-top: 2px; }
+.xp-kv dd { margin: 0; }
+.xp-kv b { font-weight: 600; }
+.xp-rowhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; }
+.ev-facts dd.up { color: var(--met); }
+@media (max-width: 600px) { .xp-kv { grid-template-columns: minmax(0, 1fr); gap: 2px 0; } .xp-kv dd { margin-bottom: 8px; } }
+
+/* the comparison, drawn first (dataviz: one scale, 4px rounded data ends, no background track, numbers in text ink; the
+   estimate is hatched so it never reads as a measured bar) */
+.xp-pair { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 6px 10px; align-items: center; }
+.xp-pair .k { font: var(--t-meta); color: var(--ink2); }
+.xp-pair .t { display: block; height: 14px; }
+.xp-pair i { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+.xp-pair i.a { background: #8d9a94; }
+.xp-pair i.b { background: var(--met); }
+.xp-pair i.b.est { background: repeating-linear-gradient(135deg, var(--met) 0 5px, #4e937a 5px 8px); }
+.xp-pair b { font: var(--t-label); color: var(--ink); min-width: 3ch; text-align: right; }
+.xp-pair.sm { grid-template-columns: max-content 120px max-content; gap: 2px 6px; flex: none; }
+.xp-pair.sm .t { height: 8px; }
+.xp-pair.sm b { font: var(--t-meta); font-weight: 600; }
+.xp-more summary, .xp-legacy summary { cursor: pointer; font: var(--t-meta); font-weight: 600; color: var(--ink2); min-height: 32px; display: inline-flex; align-items: center; }
+.xp-legacy { margin-top: 20px; }
+
+
+.xp-rows { list-style: none; padding: 4px 22px; }
+.xp-row { display: grid; grid-template-columns: 200px minmax(0, 1fr) 150px max-content; gap: 8px 24px; align-items: center; padding: 18px 0; border-top: 1px solid var(--hair); }
+.xp-row:first-child { border-top: 0; }
+.xp-row .ttl { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.xp-row .ttl > b { font: var(--t-label); color: var(--ink); }
+.xp-row .res { display: flex; align-items: baseline; gap: 6px; }
+.xp-row .res b { font: var(--t-figure); color: var(--ink); }
+.xp-row .res b.up, .ev-now .act .big.up { color: var(--met); }
+.xp-vis .xp-pair.sm { grid-template-columns: max-content 110px max-content; }
+.xp-more .xp-kv { margin-top: 6px; }
+@media (max-width: 900px) {
+  .xp-row { grid-template-columns: minmax(0, 1fr) max-content; }
+  .xp-row .xp-vis, .xp-row .ttl { grid-column: 1 / -1; }
+}
+
+/* empty state: one labelled example (no numbers), then the three leaks worth the most, each with "Test it" */
+.xp-example { display: grid; gap: 12px; max-width: 640px; }
+.xp-example .ev-h { margin: 0; }
+.xp-example .xp-pair .t { height: 18px; }
+.xp-example p { margin: 0; max-width: 60ch; }
+.xp-ex-tag { justify-self: start; font: var(--t-meta); font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--well); color: var(--ink2); box-shadow: 0 0 0 1px var(--hair); }
+.xp-leak { display: grid; grid-template-columns: minmax(0, 1fr) 190px max-content; gap: 8px 24px; align-items: center; padding: 16px 0; border-top: 1px solid var(--hair); }
+.xp-leak:first-child { border-top: 0; }
+.xp-leak .ttl > b { font: var(--t-label); color: var(--ink); }
+.xp-leak .res { display: flex; align-items: baseline; gap: 6px; }
+.xp-leak .res b { font: var(--t-money); color: var(--late); }
+@media (max-width: 600px) { .xp-leak { grid-template-columns: minmax(0, 1fr) max-content; } .xp-leak .ttl { grid-column: 1 / -1; } }
